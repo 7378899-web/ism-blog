@@ -924,3 +924,417 @@ h1 {
     order: -1 !important;
   }
 }
+
+/* Аккуратные поле ввода и кнопка в чате без выезда за края */
+#chat-form {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#chat-input {
+  flex: 1;
+  min-width: 0; /* Не даёт полю ввода выталкивать кнопку за экран */
+  padding: 8px 12px;
+  font-size: 16px;
+  min-height: 38px;
+  box-sizing: border-box;
+}
+
+#send-chat-btn {
+  flex-shrink: 0; /* Не даёт кнопке сжиматься или обрезаться */
+  padding: 8px 14px;
+  font-size: 14px;
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+#chat-form {
+  margin-top: 16px; /* Добавляет пространство между сообщениями и строкой ввода */
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.chat-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.chat-top-bar h2 {
+  margin: 0;
+}
+
+.chat-rooms-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.room-select,
+.room-subpanel input {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #333;
+  background: #1e1e1e;
+  color: #fff;
+  font-size: 14px;
+}
+
+.room-action-btn,
+.room-subpanel button,
+.req-approve-btn,
+.req-reject-btn {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: none;
+  background: #1f5c43;
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.btn-secondary,
+.req-reject-btn {
+  background: #3a3a3a;
+}
+
+.room-subpanel,
+.room-owner-panel {
+  background: #181818;
+  border: 1px solid #2e2e2e;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.room-owner-panel {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.room-invite-info small {
+  opacity: 0.7;
+  margin-left: 6px;
+}
+
+.room-request-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #222;
+  padding: 8px 10px;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+
+/* Двухколоночный макет чата */
+.chat-layout {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+/* Левая колонка (боковая панель) */
+.chat-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: #161616;
+  border: 1px solid #2c2c2c;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sidebar-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.room-action-btn {
+  padding: 8px 6px;
+  border-radius: 8px;
+  border: none;
+  background: #1f5c43;
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.room-action-btn:hover {
+  background: #277354;
+}
+
+.room-action-btn.btn-outline {
+  background: #252525;
+  border: 1px solid #3a3a3a;
+}
+
+.room-action-btn.btn-outline:hover {
+  background: #303030;
+}
+
+.sidebar-form {
+  background: #202020;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid #3a3a3a;
+  background: #141414;
+  color: #fff;
+  font-size: 13px;
+}
+
+.sidebar-form-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.sidebar-form-btns button {
+  flex: 1;
+  padding: 6px;
+  border-radius: 6px;
+  border: none;
+  background: #1f5c43;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sidebar-form-btns .btn-secondary {
+  background: #3a3a3a;
+}
+
+/* Список комнат в боковой панели */
+.room-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  max-height: 420px;
+}
+
+.room-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #ccc;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.room-item:hover {
+  background: #242424;
+  color: #fff;
+}
+
+.room-item.active {
+  background: #1f5c43;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Правая колонка (переписка) */
+.chat-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-main-header {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.chat-main-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+/* Адаптация для телефонов */
+@media (max-width: 768px) {
+  .chat-layout {
+    flex-direction: column;
+  }
+  .chat-sidebar {
+    width: 100%;
+  }
+}
+
+.sidebar-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: #101010;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid #2a2a2a;
+}
+
+.mode-tab-btn {
+  padding: 9px 6px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #aaa;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.mode-tab-btn:hover {
+  color: #fff;
+}
+
+.mode-tab-btn.active {
+  background: #1f5c43;
+  color: #fff;
+}
+
+.communities-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.empty-rooms-hint {
+  font-size: 12px;
+  color: #777;
+  text-align: center;
+  padding: 12px 6px;
+}
+
+/* Выравнивание кнопок слева и заголовка чата справа по одной линии */
+.chat-sidebar {
+  padding-top: 12px;
+}
+
+.chat-main {
+  padding-top: 12px;
+}
+
+.chat-main-header {
+  margin-top: 0;
+  padding-top: 0;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+
+#chat-room-title {
+  margin: 0;
+  line-height: 1.2;
+}
+
+/* Адаптация чата при делении экрана пополам или на узких экранах */
+@media (max-width: 900px) {
+  .chat-layout {
+    flex-direction: column;
+    height: auto;
+  }
+
+  .chat-sidebar {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/* Выравнивание кнопок Общий и Сообщества в одну строку */
+#mode-general-btn,
+#mode-communities-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Тёмный аккуратный скроллбар */
+#chat-rooms-controls *::-webkit-scrollbar,
+#chat-messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+#chat-rooms-controls *::-webkit-scrollbar-track,
+#chat-messages::-webkit-scrollbar-track {
+  background: #141a19;
+  border-radius: 4px;
+}
+
+#chat-rooms-controls *::-webkit-scrollbar-thumb,
+#chat-messages::-webkit-scrollbar-thumb {
+  background: #2e3742;
+  border-radius: 4px;
+}
+
+#chat-rooms-controls *::-webkit-scrollbar-thumb:hover,
+#chat-messages::-webkit-scrollbar-thumb:hover {
+  background: #2ecc71;
+}
+
+/* Выравнивание кнопок Общий и Сообщества в одну строку */
+#mode-general-btn,
+#mode-communities-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Тёмный аккуратный скроллбар */
+#chat-rooms-controls *::-webkit-scrollbar,
+#chat-messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+#chat-rooms-controls *::-webkit-scrollbar-track,
+#chat-messages::-webkit-scrollbar-track {
+  background: #141a19;
+  border-radius: 4px;
+}
+
+#chat-rooms-controls *::-webkit-scrollbar-thumb,
+#chat-messages::-webkit-scrollbar-thumb {
+  background: #2e3742;
+  border-radius: 4px;
+}
+
+#chat-rooms-controls *::-webkit-scrollbar-thumb:hover,
+#chat-messages::-webkit-scrollbar-thumb:hover {
+  background: #2ecc71;
+}

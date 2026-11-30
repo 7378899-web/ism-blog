@@ -121,28 +121,89 @@
         <div class="portfolio-grid" id="portfolio-grid"></div>
       </div>
 
-      <!-- ВКЛАДКА 3: ЖИВОЙ ЧАТ -->
-      <div id="tab-chat" class="tab-content" style="display: none">
-        <h2>Общий чат</h2>
+<!-- 3. ЖИВОЙ ЧАТ И СООБЩЕСТВА -->
+<div id="tab-chat" class="tab-content" style="display: none">
+  <div class="chat-layout">
+    
+    <!-- ЛЕВАЯ БОКОВАЯ ПАНЕЛЬ -->
+    <aside id="chat-rooms-controls" class="chat-sidebar">
+      <!-- Главные вкладки чата -->
+      <div class="sidebar-mode-tabs">
+        <button type="button" id="mode-general-btn" class="mode-tab-btn active" >💬 Общий</button>
+        <button type="button" id="mode-communities-btn" class="mode-tab-btn">🔒 Сообщества</button>
+      </div>
 
-        <div class="chat-box">
-          <div id="chat-messages" class="chat-messages"></div>
+      <!-- Раздел закрытых сообществ (показывается при выборе вкладки «Сообщества») -->
+      <div id="communities-section" class="communities-section">
+        <div class="sidebar-actions">
+          <button type="button" id="toggle-create-room-btn" class="room-action-btn">+ Создать</button>
+          <button type="button" id="toggle-join-room-btn" class="room-action-btn btn-outline">Вступить</button>
+        </div>
 
-          <p id="chat-login-hint" class="chat-login-hint">
-            Войдите в аккаунт, чтобы отправлять сообщения в чат.
-          </p>
-
-          <div id="chat-form" class="chat-form" style="display: none">
-            <input
-              type="text"
-              id="chat-input"
-              placeholder="Напишите сообщение..."
-            />
-            <button type="button" id="send-chat-btn">Отправить</button>
+        <!-- Форма создания комнаты -->
+        <div id="create-room-panel" class="sidebar-form" style="display: none">
+          <input type="text" id="new-room-name" placeholder="Название комнаты..." maxlength="40" />
+          <div class="sidebar-form-btns">
+            <button type="button" id="confirm-create-room-btn">Создать</button>
+            <button type="button" id="cancel-create-room-btn" class="btn-secondary">Отмена</button>
           </div>
+        </div>
+
+        <!-- Форма входа по коду -->
+        <div id="join-room-panel" class="sidebar-form" style="display: none">
+          <input type="text" id="join-room-code" placeholder="Код приглашения..." maxlength="10" />
+          <div class="sidebar-form-btns">
+            <button type="button" id="confirm-join-room-btn">Заявка</button>
+            <button type="button" id="cancel-join-room-btn" class="btn-secondary">Отмена</button>
+          </div>
+        </div>
+
+        <!-- Список закрытых комнат и личных диалогов -->
+        <div id="room-list" class="room-list"></div>
+      </div>
+    </aside>
+
+
+    <!-- ПРАВАЯ ОБЛАСТЬ (переписка) -->
+    <div class="chat-main">
+      <div class="chat-main-header">
+        <button type="button" id="back-to-general-btn" class="btn-outline"
+        style="display: none;">&larr; Общий чат</button>
+        <h2 id="chat-header-title">💬 Общий чат</h2>
+      </div>
+
+      <!-- Панель создателя комнаты -->
+      <div id="room-owner-panel" class="room-owner-panel" style="display: none">
+        <div class="room-invite-info">
+          Код приглашения: <strong id="current-room-code"></strong>
+        </div>
+        <div id="room-requests-list" class="room-requests-list"></div>
+      </div>
+
+      <div class="chat-box">
+        <div id="chat-messages" class="chat-messages"></div>
+
+        <p id="chat-login-hint" class="chat-login-hint">
+          Войдите в аккаунт, чтобы отправлять сообщения и создавать закрытые сообщества.
+        </p>
+
+        <div id="chat-form" class="chat-form" style="display: none; position: relative;">
+          <input
+            type="text"
+            id="chat-input"
+            placeholder="Напишите сообщение..."
+          />
+          <button type="button" id="send-chat-btn">Отправить</button>
         </div>
       </div>
     </div>
+
+  </div>
+</div>
+
+
+
+
 
     <!-- МОДАЛЬНОЕ ОКНО ВХОДА / РЕГИСТРАЦИИ -->
     <div id="auth-modal" class="modal">
