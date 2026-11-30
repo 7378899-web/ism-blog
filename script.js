@@ -93,6 +93,9 @@ tagsFilter.addEventListener("click", (event) => {
 
 function renderPosts() {
   feedContainer.innerHTML = "";
+  const isAdmin = Boolean(
+    auth.currentUser && ADMIN_UIDS.includes(auth.currentUser.uid),
+  );
   const queryText = searchInput.value.toLowerCase().trim();
 
   const filteredPosts = posts.filter((post) => {
@@ -135,18 +138,22 @@ function renderPosts() {
     likeBtn.type = "button";
     likeBtn.className = isLiked ? "like-btn liked" : "like-btn";
     likeBtn.textContent = "❤️ " + (post.likes || 0);
+    actionsDiv.append(likeBtn);
 
-    const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "edit-btn";
-    editBtn.textContent = "Редактировать";
+    if (isAdmin) {
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "edit-btn";
+      editBtn.textContent = "Редактировать";
 
-    const deleteBtn = document.createElement("button");
-    deleteBtn.type = "button";
-    deleteBtn.className = "delete-btn";
-    deleteBtn.textContent = "Удалить";
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "delete-btn";
+      deleteBtn.textContent = "Удалить";
 
-    actionsDiv.append(likeBtn, editBtn, deleteBtn);
+      actionsDiv.append(editBtn, deleteBtn);
+    }
+
     newCard.append(tagBadge, newTitle, newDate, newText, actionsDiv);
     feedContainer.appendChild(newCard);
   });
@@ -382,37 +389,6 @@ document
 const ADMIN_UIDS = ["DOUzmm6N1gMYFoIETQR7qSf3coz2"];
 const postForm = document.querySelector(".post-form");
 
-// Проверка статуса входа
-onAuthStateChanged(auth, (user) => {
-  const authBox =
-    document.getElementById("auth-section") ||
-    document.querySelector(".auth-section");
-  if (user) {
-    if (authBox) authBox.style.display = "none";
-    if (authModal) authModal.style.display = "none";
-    if (openModalBtn) openModalBtn.style.display = "none";
-    if (userInfo) userInfo.style.display = "flex";
-    if (userName) userName.textContent = user.displayName || user.email;
-    if (userAvatar)
-      userAvatar.src =
-        user.photoURL ||
-        `https://ui-avatars.com{encodeURIComponent(user.displayName || user.email)}`;
-    // Показываем форму создания постов только администраторам из списка
-    if (postForm) {
-      postForm.style.display = ADMIN_UIDS.includes(user.uid) ? "block" : "none";
-    }
-  } else {
-    if (authBox) authBox.style.display = "block";
-    openModalBtn.style.display = "block";
-    userInfo.style.display = "none";
-
-    // Для неавторизованных гостей форму создания постов скрываем
-    if (postForm) {
-      postForm.style.display = "none";
-    }
-  }
-});
-
 // --- ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК (БЛОГ / ПОРТФОЛИО / ЧАТ) ---
 const navBtns = document.querySelectorAll(".nav-btn");
 const tabContents = document.querySelectorAll(".tab-content");
@@ -436,13 +412,6 @@ navBtns.forEach((btn) => {
 const portfolioForm = document.getElementById("portfolio-admin-form");
 const portfolioGrid = document.getElementById("portfolio-grid");
 const addProjBtn = document.getElementById("add-proj-btn");
-
-// Дополняем проверку прав админа для формы портфолио
-onAuthStateChanged(auth, (user) => {
-  const isAdmin = user && ADMIN_UIDS.includes(user.uid);
-  if (portfolioForm) portfolioForm.style.display = isAdmin ? "block" : "none";
-  loadPortfolio(isAdmin);
-});
 
 function compressImage(file, maxWidth = 800, quality = 0.75) {
   return new Promise((resolve, reject) => {
@@ -563,42 +532,93 @@ let unsubscribeChat = null;
 let unsubscribeRooms = null;
 let currentRoomId = "general";
 let userRoomsMap = {};
+// Вспомогательная функция для управления видимостью элементов
+const setDisplay = (elOrSelector, show, type = "block") => {
+  const el =
+    typeof elOrSelector === "string"
+      ? document.querySelector(elOrSelector)
+      : elOrSelector;
+  if (el) el.style.display = show ? type : "none";
+};
 
+// Единый обработчик статуса входа (заменяет 3 старых блока)
 onAuthStateChanged(auth, (user) => {
+  const isLoggedIn = Boolean(user);
+  const isAdmin = Boolean(user && ADMIN_UIDS.includes(user.uid));
+
+  // 1. Общие переменные состояния
   currentChatUser = user;
-  isChatAdmin = user && ADMIN_UIDS.includes(user.uid);
+  isChatAdmin = isAdmin;
 
-  // Показываем или скрываем панель создания поста
-  const adminPanel = document.getElementById("adminPanel");
-  if (adminPanel) {
-    adminPanel.style.display = isChatAdmin ? "block" : "none";
+  // 2. Шапка и модальное окно входа
+  const authBox =
+    document.getElementById("auth-section") ||
+    document.querySelector(".auth-section");
+  setDisplay(authBox, !isLoggedIn);
+  setDisplay(
+    typeof openModalBtn !== "undefined" ? openModalBtn : null,
+    !isLoggedIn,
+  );
+  setDisplay(
+    typeof userInfo !== "undefined" ? userInfo : null,
+    isLoggedIn,
+    "flex",
+  );
+
+  if (isLoggedIn && typeof authModal !== "undefined") {
+    setDisplay(authModal, false);
   }
 
-  // Закрываем окно входа, если пользователь успешно вошел
-  if (user && typeof authModal !== "undefined") {
-    authModal.style.display = "none";
+  if (isLoggedIn) {
+    if (typeof userName !== "undefined" && userName) {
+      userName.textContent = user.displayName || user.email;
+    }
+    if (typeof userAvatar !== "undefined" && userAvatar) {
+      userAvatar.src =
+        user.photoURL ||
+        `https://ui-avatars.com{encodeURIComponent(user.displayName || user.email)}`;
+    }
+  } else if (typeof userAvatar !== "undefined" && userAvatar) {
+    userAvatar.src = "";
   }
 
-  if (chatForm && chatLoginHint) {
-    chatForm.style.display = user ? "flex" : "none";
-    chatLoginHint.style.display = user ? "none" : "block";
-  }
-  // Показываем или скрываем панель управления сообществами
-  const roomsControls = document.getElementById("chat-rooms-controls");
-  if (roomsControls) {
-    roomsControls.style.display = user ? "flex" : "none";
+  // 3. Админ-панели (Блог и Портфолио)
+  setDisplay(postForm, isAdmin);
+  setDisplay("#adminPanel", isAdmin);
+  setDisplay(
+    typeof portfolioForm !== "undefined" ? portfolioForm : null,
+    isAdmin,
+  );
+
+  if (typeof loadPortfolio === "function") {
+    loadPortfolio(isAdmin);
   }
 
-  if (user) {
-    startRoomsListener();
+  // 4. Чат и сообщества
+  setDisplay(
+    typeof chatForm !== "undefined" ? chatForm : null,
+    isLoggedIn,
+    "flex",
+  );
+  setDisplay(
+    typeof chatLoginHint !== "undefined" ? chatLoginHint : null,
+    !isLoggedIn,
+  );
+  setDisplay("#chat-rooms-controls", isLoggedIn, "flex");
+
+  if (isLoggedIn) {
+    if (typeof startRoomsListener === "function") startRoomsListener();
   } else {
-    if (unsubscribeRooms) {
+    if (typeof unsubscribeRooms === "function" && unsubscribeRooms) {
       unsubscribeRooms();
       unsubscribeRooms = null;
     }
     userRoomsMap = {};
   }
-  switchChatRoom("general");
+
+  if (typeof switchChatRoom === "function") {
+    switchChatRoom("general");
+  }
 });
 
 // Путь к коллекции сообщений текущей комнаты
