@@ -214,6 +214,9 @@ feedContainer.addEventListener("click", async (event) => {
   const postId = card.dataset.id;
 
   if (event.target.classList.contains("delete-btn")) {
+    // Добавляем запрос подтверждения перед удалением:
+    if (!confirm("Вы хотите удалить эту запись?")) return;
+
     try {
       await deleteDoc(doc(db, "posts", postId));
       await loadPosts();
@@ -221,7 +224,7 @@ feedContainer.addEventListener("click", async (event) => {
       console.error("Ошибка при удалении:", error);
       alert("Не удалось удалить пост.");
     }
-  } else if (event.target.classList.contains("like-btn")) {
+  } else if (event.target.closest(".like-btn")) {
     const post = posts.find((p) => p.id === postId);
     if (!post) return;
 
@@ -243,7 +246,7 @@ feedContainer.addEventListener("click", async (event) => {
 
     try {
       await updateDoc(doc(db, "posts", postId), {
-        likes: newLikesCount,
+        likes: increment(alreadyLiked ? -1 : 1),
       });
     } catch (error) {
       console.error("Ошибка при обновлении лайка:", error);
@@ -258,9 +261,24 @@ feedContainer.addEventListener("click", async (event) => {
       formHeading.textContent = "Редактирование поста";
       publishBtn.textContent = "Сохранить изменения";
       window.scrollTo({ top: 0, behavior: "smooth" });
+      cancelEditBtn.style.display = "inline-block";
     }
   }
 });
+
+const cancelEditBtn = document.getElementById("cancelEditBtn");
+
+function resetEditForm() {
+  editingPostId = null;
+  titleInput.value = "";
+  textInput.value = "";
+  tagSelect.selectedIndex = 0;
+  formHeading.textContent = "Новая запись";
+  publishBtn.textContent = "Опубликовать";
+  cancelEditBtn.style.display = "none";
+}
+
+cancelEditBtn.addEventListener("click", resetEditForm);
 
 // Загружаем посты из сети при открытии страницы
 loadPosts();
@@ -409,9 +427,8 @@ navBtns.forEach((btn) => {
 });
 
 // --- ЛОГИКА РАЗДЕЛА «ПОРТФОЛИО» ---
-const portfolioForm = document.getElementById("portfolio-admin-form");
 const portfolioGrid = document.getElementById("portfolio-grid");
-const addProjBtn = document.getElementById("add-proj-btn");
+const addProjBtn = document.getElementById("add-project-btn");
 
 function compressImage(file, maxWidth = 800, quality = 0.75) {
   return new Promise((resolve, reject) => {
@@ -443,82 +460,236 @@ function compressImage(file, maxWidth = 800, quality = 0.75) {
   });
 }
 
+let editingProjectId = null;
+let selectedProjectFiles = [];
+let existingProjectImages = [];
+
+const cancelProjBtn = document.getElementById("cancel-project-btn");
+const projFileInput = document.getElementById("proj-file");
+const filesPreviewContainer = document.getElementById("proj-files-preview");
+
+function renderFilesPreview() {
+  if (!filesPreviewContainer) return;
+  filesPreviewContainer.innerHTML = "";
+
+  // 1. Уже сохранённые картинки (при редактировании карточки)
+  existingProjectImages.forEach((src, index) => {
+    const item = document.createElement("div");
+    item.className = "preview-thumb";
+    item.innerHTML = `<img src="${src}" alt="Фото"><button type="button" class="remove-thumb" title="Удалить">×</button>`;
+    item.querySelector(".remove-thumb").addEventListener("click", () => {
+      existingProjectImages.splice(index, 1);
+      renderFilesPreview();
+    });
+    filesPreviewContainer.appendChild(item);
+  });
+
+  // 2. Новые выбранные файлы с компьютера
+  selectedProjectFiles.forEach((file, index) => {
+    const item = document.createElement("div");
+    item.className = "preview-thumb";
+    const url = URL.createObjectURL(file);
+    item.innerHTML = `<img src="${url}" alt="${file.name}"><button type="button" class="remove-thumb" title="Удалить">×</button>`;
+    item.querySelector(".remove-thumb").addEventListener("click", () => {
+      URL.revokeObjectURL(url);
+      selectedProjectFiles.splice(index, 1);
+      renderFilesPreview();
+    });
+    filesPreviewContainer.appendChild(item);
+  });
+}
+
+if (projFileInput) {
+  projFileInput.addEventListener("change", () => {
+    if (projFileInput.files && projFileInput.files.length > 0) {
+      const total =
+        existingProjectImages.length +
+        selectedProjectFiles.length +
+        projFileInput.files.length;
+      if (total > 5) {
+        alert(
+          "Максимум 5 изображений на один проект (ограничение базы данных)",
+        );
+      } else {
+        selectedProjectFiles.push(...Array.from(projFileInput.files));
+        renderFilesPreview();
+      }
+      projFileInput.value = "";
+    }
+  });
+}
+
+function resetPortfolioForm() {
+  editingProjectId = null;
+  selectedProjectFiles = [];
+  existingProjectImages = [];
+  document.getElementById("proj-title").value = "";
+  document.getElementById("proj-img").value = "";
+  if (projFileInput) projFileInput.value = "";
+  if (filesPreviewContainer) filesPreviewContainer.innerHTML = "";
+  document.getElementById("proj-link").value = "";
+  document.getElementById("proj-desc").value = "";
+  if (addProjBtn) addProjBtn.textContent = "Добавить проект";
+  if (cancelProjBtn) cancelProjBtn.style.display = "none";
+}
+
+if (cancelProjBtn) {
+  cancelProjBtn.addEventListener("click", resetPortfolioForm);
+}
+
 if (addProjBtn) {
   addProjBtn.addEventListener("click", async () => {
     const title = document.getElementById("proj-title").value.trim();
     const imgUrl = document.getElementById("proj-img").value.trim();
-    const fileInput = document.getElementById("proj-file");
     const rawLink = document.getElementById("proj-link").value.trim();
     const link =
       rawLink && !rawLink.startsWith("http") ? `https://${rawLink}` : rawLink;
     const desc = document.getElementById("proj-desc").value.trim();
 
-    if (!title || !desc) return alert("Заполните название и описание проекта!");
+    if (!title || !desc) return alert("Заполните название и описание проекта");
 
-    let finalImg = imgUrl || "https://placehold.co";
+    const finalImages = [...existingProjectImages];
+    if (imgUrl && !finalImages.includes(imgUrl)) {
+      finalImages.push(imgUrl);
+    }
 
-    if (fileInput && fileInput.files && fileInput.files[0]) {
+    for (const file of selectedProjectFiles) {
       try {
-        finalImg = await compressImage(fileInput.files[0]);
+        const compressed = await compressImage(file);
+        finalImages.push(compressed);
       } catch (e) {
-        return alert("Не удалось обработать изображение");
+        return alert(`Не удалось обработать файл: ${file.name}`);
       }
     }
 
-    await addDoc(collection(db, "portfolio"), {
-      title,
-      img: finalImg,
-      link,
-      desc,
-      createdAt: serverTimestamp(),
-    });
+    const mainImg = finalImages[0] || "";
 
-    document.getElementById("proj-title").value = "";
-    document.getElementById("proj-img").value = "";
-    if (fileInput) fileInput.value = "";
-    document.getElementById("proj-link").value = "";
-    document.getElementById("proj-desc").value = "";
+    if (editingProjectId) {
+      await updateDoc(doc(db, "portfolio", editingProjectId), {
+        title,
+        img: mainImg,
+        images: finalImages,
+        link,
+        desc,
+      });
+    } else {
+      await addDoc(collection(db, "portfolio"), {
+        title,
+        img: mainImg,
+        images: finalImages,
+        link,
+        desc,
+        createdAt: serverTimestamp(),
+      });
+    }
+
+    resetPortfolioForm();
     loadPortfolio(true);
   });
 }
 
-// Загрузка и отрисовка карточек портфолио
 async function loadPortfolio(isAdmin = false) {
   if (!portfolioGrid) return;
-  const q = query(collection(db, "portfolio"), orderBy("createdAt", "desc"));
+  const q = query(collection(db, "portfolio"));
   const snapshot = await getDocs(q);
   portfolioGrid.innerHTML = "";
 
   snapshot.forEach((docSnap) => {
     const item = docSnap.data();
+    const validImages = (
+      Array.isArray(item.images) && item.images.length > 0
+        ? item.images
+        : item.img
+          ? [item.img]
+          : []
+    ).filter(
+      (src) =>
+        src &&
+        !src.includes("placehold.co") &&
+        !src.startsWith("data:image/svg+xml"),
+    );
+
     const card = document.createElement("div");
     card.className = "project-card";
+
+    const mediaHtml =
+      validImages.length > 0
+        ? `<div class="project-media">
+           <img src="${validImages[0]}" alt="${item.title}" class="project-main-img">
+           ${
+             validImages.length > 1
+               ? `
+             <div class="project-gallery-dots">
+               ${validImages.map((src, i) => `<button type="button" class="gallery-dot ${i === 0 ? "active" : ""}" data-src="${src}">${i + 1}</button>`).join("")}
+             </div>`
+               : ""
+           }
+         </div>`
+        : `<div class="no-preview">Нет превью</div>`;
+
     card.innerHTML = `
-      <img src="${item.img}" alt="${item.title}" onerror="this.onerror=null; this.src='https://placehold.co/600x400';">
+      ${mediaHtml}
       <div class="project-card-body">
         <h3>${item.title}</h3>
         <p>${item.desc}</p>
         <div class="project-actions">
-          ${item.link ? `<a href="${item.link}" target="_blank" rei="noopener noreferrer" class="project-link">Смотреть проект →</a>` : `<span></span>`}
-          ${isAdmin ? `<button type="button" class="delete-proj-btn" data-id="${docSnap.id}">Удалить</button>` : ""}
+          ${item.link ? `<a href="${item.link}" target="_blank" class="project-link">Смотреть проект →</a>` : ""}
+          ${
+            isAdmin
+              ? `
+            <button type="button" class="edit-btn">Редактировать</button>
+            <button type="button" class="delete-btn">Удалить</button>
+          `
+              : ""
+          }
         </div>
       </div>
     `;
-    portfolioGrid.appendChild(card);
-  });
 
-  // Удаление проекта для админа
-  if (isAdmin) {
-    document.querySelectorAll(".delete-proj-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        if (confirm("Удалить этот проект из портфолио?")) {
-          await deleteDoc(doc(db, "portfolio", btn.dataset.id));
+    // Переключение фото в галерее карточки
+    if (validImages.length > 1) {
+      const mainImgEl = card.querySelector(".project-main-img");
+      card.querySelectorAll(".gallery-dot").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          mainImgEl.src = dot.dataset.src;
+          card
+            .querySelectorAll(".gallery-dot")
+            .forEach((d) => d.classList.remove("active"));
+          dot.classList.add("active");
+        });
+      });
+    }
+
+    if (isAdmin) {
+      card.querySelector(".edit-btn").addEventListener("click", () => {
+        editingProjectId = docSnap.id;
+        selectedProjectFiles = [];
+        existingProjectImages = [...validImages];
+        document.getElementById("proj-title").value = item.title || "";
+        document.getElementById("proj-img").value = "";
+        document.getElementById("proj-link").value = item.link || "";
+        document.getElementById("proj-desc").value = item.desc || "";
+        renderFilesPreview();
+        if (addProjBtn) addProjBtn.textContent = "Сохранить изменения";
+        if (cancelProjBtn) cancelProjBtn.style.display = "inline-block";
+        document
+          .getElementById("portfolio-form")
+          .scrollIntoView({ behavior: "smooth" });
+      });
+
+      card.querySelector(".delete-btn").addEventListener("click", async () => {
+        if (confirm("Удалить этот проект?")) {
+          await deleteDoc(doc(db, "portfolio", docSnap.id));
+          if (editingProjectId === docSnap.id) resetPortfolioForm();
           loadPortfolio(true);
         }
       });
-    });
-  }
+    }
+
+    portfolioGrid.appendChild(card);
+  });
 }
+
 // --- ЛОГИКА ЖИВОГО ЧАТА ---
 const chatMessages = document.getElementById("chat-messages");
 const chatForm = document.getElementById("chat-form");
@@ -583,12 +754,8 @@ onAuthStateChanged(auth, (user) => {
   }
 
   // 3. Админ-панели (Блог и Портфолио)
-  setDisplay(postForm, isAdmin);
   setDisplay("#adminPanel", isAdmin);
-  setDisplay(
-    typeof portfolioForm !== "undefined" ? portfolioForm : null,
-    isAdmin,
-  );
+  setDisplay("#portfolio-form", isAdmin);
 
   if (typeof loadPortfolio === "function") {
     loadPortfolio(isAdmin);

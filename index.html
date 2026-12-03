@@ -10,8 +10,7 @@
     <div class="container">
       <div class="header-bar">
         <h1>Мой блог</h1>
-
-        <nav class="main-nav">
+       <nav class="main-nav">
           <button type="button" class="nav-btn active" data-tab="blog">
             Блог
           </button>
@@ -51,7 +50,7 @@
 
       <!-- ВКЛАДКА 1: БЛОГ -->
       <div id="tab-blog" class="tab-content">
-        <section class="post-form" id="adminPanel" style="display: none">
+        <section class="form post-form" id="adminPanel" style="display: none">
           <h2 id="formHeading">Новая запись</h2>
           <div class="form-top-row">
             <input type="text" id="postTitle" placeholder="Заголовок записи" />
@@ -66,7 +65,10 @@
             id="postText"
             placeholder="Текст вашей записи..."
           ></textarea>
-          <button type="button" id="publishBtn">Опубликовать</button>
+         <div class="form-buttons">
+  <button type="button" id="publishBtn">Опубликовать</button>
+  <button type="button" id="cancelEditBtn" style="display: none;">Отмена</button>
+</div>
         </section>
 
         <h2>Записи в блоге</h2>
@@ -107,14 +109,21 @@
             id="proj-img"
             placeholder="Ссылка на картинку (необязательно)"
           />
-          <input type="file" id="proj-file" accept="image/*" />
+
+<div class="file-upload-box">
+  <input type="file" id="proj-file" accept="image/*" multiple hidden>
+  <label for="proj-file" class="file-upload-btn">Выбрать файлы</label>
+  <span id="file-upload-status" class="file-upload-status">Файл не выбран</span>
+</div>
+<div id="proj-files-preview" class="files-preview-list"></div>
           <input
             type="text"
             id="proj-link"
             placeholder="Ссылка на проект (GitHub / сайт)"
           />
           <textarea id="proj-desc" placeholder="Описание проекта..."></textarea>
-          <button type="button" id="add-proj-btn">Добавить проект</button>
+          <button type="button" id="add-project-btn">Добавить проект</button>
+          <button type="button" id="cancel-project-btn" style="display: none; margin-left: 10px;">Отмена</button>
         </section>
 
         <h2>Моё портфолио</h2>
