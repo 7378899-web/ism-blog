@@ -14,6 +14,7 @@ import {
   onSnapshot,
   orderBy,
   serverTimestamp,
+  increment,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 import {
@@ -26,6 +27,36 @@ import {
   signOut,
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+// --- ПЕРЕКЛЮЧЕНИЕ ТЕМЫ (СВЕТЛАЯ / ТЁМНАЯ) ---
+const themeToggleBtn = document.getElementById("theme-toggle-btn");
+
+function applyTheme(theme) {
+  const isLight = theme === "light";
+  document.body.classList.toggle("light-theme", isLight);
+  if (themeToggleBtn) {
+    themeToggleBtn.textContent = isLight ? "🌙" : "☀️";
+  }
+}
+
+// Загружаем сохранённую тему (или определяем системную тему при первом визите)
+const savedTheme =
+  localStorage.getItem("siteTheme") ||
+  (window.matchMedia("(prefers-color-scheme: light)").matches
+    ? "light"
+    : "dark");
+
+applyTheme(savedTheme);
+
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener("click", () => {
+    const nextTheme = document.body.classList.contains("light-theme")
+      ? "dark"
+      : "light";
+    localStorage.setItem("siteTheme", nextTheme);
+    applyTheme(nextTheme);
+  });
+}
 
 const firebaseConfig = {
   apiKey: "AIzaSyC2j2b0-XvQTA_YAxvjDlMlewOIgJvAmMU",

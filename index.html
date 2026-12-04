@@ -8,9 +8,10 @@
   </head>
   <body>
     <div class="container">
-      <div class="header-bar">
+            <div class="header-bar">
         <h1>Мой блог</h1>
-       <nav class="main-nav">
+
+        <nav class="main-nav">
           <button type="button" class="nav-btn active" data-tab="blog">
             Блог
           </button>
@@ -20,7 +21,7 @@
           <button type="button" class="nav-btn" data-tab="chat">Чат</button>
         </nav>
 
-        <div id="user-panel">
+        <div id="user-panel" style="display: flex; align-items: center; gap: 10px">
           <button type="button" class="mode-btn" id="open-modal-btn">
             Войти
           </button>
@@ -30,6 +31,38 @@
             style="display: none; align-items: center; gap: 10px"
           >
             <img
+              id="user-avatar"
+              src=""
+              alt="Аватар"
+              style="
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                object-fit: cover;
+              "
+            />
+            <span id="user-name"></span>
+            <button type="button" class="mode-btn" id="logout-btn">
+              Выйти
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="theme-icon-btn"
+            id="theme-toggle-btn"
+            title="Переключить тему"
+            aria-label="Переключить тему"
+          >
+            ☀️
+          </button>
+        </div>
+      </div>
+
+          <div
+            id="user-info"
+            style="display: none; align-items: center; gap: 10px">
+             <img
               id="user-avatar"
               src=""
               alt="Аватар"
