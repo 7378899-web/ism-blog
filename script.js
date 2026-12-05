@@ -926,6 +926,26 @@ document
   });
 
 // Слушатель сообщений выбранной комнаты
+function formatChatDateLabel(dateObj) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const msgDay = new Date(
+    dateObj.getFullYear(),
+    dateObj.getMonth(),
+    dateObj.getDate(),
+  );
+  const diffDays = Math.round((today - msgDay) / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) return "Сегодня";
+  if (diffDays === 1) return "Вчера";
+
+  return dateObj.toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    ...(dateObj.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+  });
+}
+
 function startMessagesListener(roomId) {
   const chatMessages = document.getElementById("chat-messages");
   if (unsubscribeChat) unsubscribeChat();
@@ -935,115 +955,107 @@ function startMessagesListener(roomId) {
     orderBy("createdAt"),
   );
 
-  unsubscribeChat = onSnapshot(
-    chatQuery,
-    (snapshot) => {
-      chatMessages.innerHTML = "";
-      snapshot.forEach((docSnap) => {
-        const msg = docSnap.data();
-        const isOwn = currentChatUser && msg.uid === currentChatUser.uid;
-        const room = userRoomsMap[roomId];
-        const isRoomOwner =
-          roomId !== "general" &&
-          room &&
-          currentChatUser &&
-          room.ownerId === currentChatUser.uid;
+  unsubscribeChat = onSnapshot(chatQuery, (snapshot) => {
+    chatMessages.innerHTML = "";
 
-        let timeStr = "";
-        if (msg.createdAt && typeof msg.createdAt.toDate === "function") {
-          timeStr = msg.createdAt.toDate().toLocaleTimeString("ru-RU", {
-            hour: "2-digit",
-            minute: "2-digit",
-          });
-
-          const msgDiv = document.createElement("div");
-          msgDiv.className = `chat-msg ${isOwn ? "own" : ""}`;
-
-          const canDelete = isChatAdmin || isOwn || isRoomOwner;
-          msgDiv.innerHTML = `
-        <div class="chat-msg-header">
-          <span>${msg.author || "Участник"} <small class="chat-msg-time">${timeStr}</small></span>
-          ${canDelete ? `<button class="chat-del-btn" data-id="${docSnap.id}">Удалить</button>` : ""}
-        </div>
-        <div class="chat-msg-text"></div>
-      `;
-          msgDiv.querySelector(".chat-msg-text").textContent = msg.text;
-
-          const delBtn = msgDiv.querySelector(".chat-del-btn");
-          if (delBtn) {
-            delBtn.addEventListener("click", async () => {
-              const msgRef =
-                roomId === "general"
-                  ? doc(db, "chat", docSnap.id)
-                  : doc(db, "rooms", roomId, "messages", docSnap.id);
-              await deleteDoc(msgRef);
-            });
-          }
-
-          chatMessages.appendChild(msgDiv);
-        }
-      }); // <-- конец snapshot.forEach
-
-      chatMessages.scrollTop = chatMessages.scrollHeight;
-    },
-    (error) => {
-      console.error("Ошибка загрузки чата:", error);
-    },
-  ); // <-- конец onSnapshot
-} // <-- закрывает функцию startMessagesListener
-
-// Слушатель закрытых комнат, в которых состоит пользователь
-function startRoomsListener() {
-  if (!currentChatUser) return;
-  if (unsubscribeRooms) unsubscribeRooms();
-
-  const roomsQuery = query(
-    collection(db, "rooms"),
-    where("members", "array-contains", currentChatUser.uid),
-  );
-
-  unsubscribeRooms = onSnapshot(roomsQuery, (snapshot) => {
-    const roomListEl = document.getElementById("room-list");
-    userRoomsMap = {};
-
-    if (roomListEl) {
-      roomListEl.innerHTML = "";
+    if (snapshot.empty) {
+      chatMessages.innerHTML =
+        '<div class="empty-rooms-hint">Сообщений пока нет. Напишите первым!</div>';
+      return;
     }
 
+    let lastDateLabel = null;
+
     snapshot.forEach((docSnap) => {
-      const data = docSnap.data();
-      userRoomsMap[docSnap.id] = data;
+      const msg = docSnap.data();
+      const isOwn = currentChatUser && msg.uid === currentChatUser.uid;
+      const room = userRoomsMap[roomId];
+      const isRoomOwner =
+        roomId !== "general" &&
+        room &&
+        currentChatUser &&
+        room.ownerId === currentChatUser.uid;
 
-      if (roomListEl) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "room-item";
-        btn.dataset.room = docSnap.id;
+      const dateObj =
+        msg.createdAt && typeof msg.createdAt.toDate === "function"
+          ? msg.createdAt.toDate()
+          : new Date();
 
-        if (data.type === "dm") {
-          const otherUid = data.members.find(
-            (id) => id !== currentChatUser.uid,
-          );
-          const otherName = data.memberNames?.[otherUid] || "Собеседник";
-          btn.textContent = `👤 ${otherName}`;
-        } else {
-          const reqCount = (data.requests || []).length;
-          const badge =
-            data.ownerId === currentChatUser.uid && reqCount > 0
-              ? ` (+${reqCount})`
-              : "";
-          btn.textContent = `🔒 ${data.name}${badge}`;
-        }
-
-        roomListEl.appendChild(btn);
+      // Вставляем разделитель даты («Сегодня», «Вчера» или дату), если начался новый день
+      const currentDateLabel = formatChatDateLabel(dateObj);
+      if (currentDateLabel !== lastDateLabel) {
+        const dateBadge = document.createElement("div");
+        dateBadge.className = "chat-date-divider";
+        dateBadge.innerHTML = `<span>${currentDateLabel}</span>`;
+        chatMessages.appendChild(dateBadge);
+        lastDateLabel = currentDateLabel;
       }
+
+      const timeStr = dateObj.toLocaleTimeString("ru-RU", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      const canDelete = isChatAdmin || isOwn || isRoomOwner;
+      const authorName = msg.author || "Участник";
+      const firstLetter = authorName.trim().charAt(0).toUpperCase();
+      const avatarHtml = msg.photoURL
+        ? `<img class="chat-msg-avatar" src="${msg.photoURL}" alt="" />`
+        : `<div class="chat-msg-avatar fallback">${firstLetter}</div>`;
+
+      const rowDiv = document.createElement("div");
+      rowDiv.className = `chat-msg-row ${isOwn ? "own" : "incoming"}`;
+
+      rowDiv.innerHTML = `
+        ${!isOwn ? avatarHtml : ""}
+        <div class="chat-msg ${isOwn ? "own" : ""}">
+          ${!isOwn ? `<div class="chat-msg-author">${authorName}</div>` : ""}
+          ${msg.image ? `<img class="chat-msg-image" src="${msg.image}" alt="Фото" />` : ""}
+          ${msg.audio ? `<audio class="chat-msg-audio" controls src="${msg.audio}"></audio>` : ""}
+          <div class="chat-msg-body">
+            <span class="chat-msg-text"></span>
+            <span class="chat-msg-time">${timeStr}</span>
+          </div>
+        </div>
+        ${
+          canDelete
+            ? `<button type="button" class="chat-del-btn" data-id="${docSnap.id}" title="Удалить">✕</button>`
+            : ""
+        }
+      `;
+
+      const textEl = rowDiv.querySelector(".chat-msg-text");
+      if (textEl) {
+        if (msg.text) {
+          textEl.textContent = msg.text;
+        } else {
+          textEl.remove();
+        }
+      }
+
+      // Выбор сообщения по клику (удобно на телефоне, чтобы показать крестик)
+      rowDiv.addEventListener("click", (e) => {
+        if (e.target.closest(".chat-del-btn") || e.target.closest("audio"))
+          return;
+        const wasSelected = rowDiv.classList.contains("selected");
+        document
+          .querySelectorAll(".chat-msg-row.selected")
+          .forEach((el) => el.classList.remove("selected"));
+        if (!wasSelected) rowDiv.classList.add("selected");
+      });
+
+      const delBtn = rowDiv.querySelector(".chat-del-btn");
+      if (delBtn) {
+        delBtn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          await deleteDoc(doc(getMessagesCollectionRef(roomId), docSnap.id));
+        });
+      }
+
+      chatMessages.appendChild(rowDiv);
     });
 
-    document.querySelectorAll(".room-item").forEach((btn) => {
-      btn.addEventListener("click", () => switchChatRoom(btn.dataset.room));
-    });
-
-    switchChatRoom(currentRoomId);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
   });
 }
 
@@ -1177,6 +1189,169 @@ document
 
     const roomDoc = snap.docs[0];
     const roomData = roomDoc.data();
+    // --- ОЖИВЛЕНИЕ КНОПОК: ЭМОДЗИ, СКРЕПКА, МИКРОФОН И ПЕРЕКЛЮЧЕНИЕ ОТПРАВКИ ---
+    const voiceRecordBtn = document.getElementById("voice-record-btn");
+    const emojiBtn = document.getElementById("chat-emoji-btn");
+    const emojiPanel = document.getElementById("emoji-picker-panel");
+    const attachBtn = document.getElementById("chat-attach-btn");
+    const fileInput = document.getElementById("chat-file-input");
+    const imgPreviewBox = document.getElementById("chat-image-preview");
+    const previewImgEl = document.getElementById("chat-preview-img");
+    const removeImgBtn = document.getElementById("chat-remove-img-btn");
+    const voiceBar = document.getElementById("voice-recording-bar");
+    const voiceTimerEl = document.getElementById("voice-rec-timer");
+    const voiceCancelBtn = document.getElementById("voice-cancel-btn");
+
+    let pendingChatImage = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recInterval = null;
+    let recSeconds = 0;
+
+    function updateChatActionButtons() {
+      const hasText = chatInput && chatInput.value.trim().length > 0;
+      const hasMedia = Boolean(pendingChatImage);
+      const isRecording = mediaRecorder && mediaRecorder.state === "recording";
+
+      if (hasText || hasMedia || isRecording) {
+        if (voiceRecordBtn) voiceRecordBtn.style.display = "none";
+        if (sendChatBtn) sendChatBtn.style.display = "inline-flex";
+      } else {
+        if (voiceRecordBtn) voiceRecordBtn.style.display = "inline-flex";
+        if (sendChatBtn) sendChatBtn.style.display = "none";
+      }
+    }
+
+    if (chatInput) {
+      chatInput.addEventListener("input", updateChatActionButtons);
+    }
+
+    if (emojiBtn && emojiPanel) {
+      emojiBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        emojiPanel.style.display =
+          emojiPanel.style.display === "none" ? "grid" : "none";
+      });
+
+      emojiPanel.querySelectorAll(".emoji-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (chatInput) {
+            chatInput.value += btn.textContent;
+            chatInput.focus();
+            updateChatActionButtons();
+          }
+        });
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!emojiPanel.contains(e.target) && e.target !== emojiBtn) {
+          emojiPanel.style.display = "none";
+        }
+      });
+    }
+
+    if (attachBtn && fileInput) {
+      attachBtn.addEventListener("click", () => fileInput.click());
+
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const maxSide = 800;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSide || h > maxSide) {
+              if (w > h) {
+                h = Math.round((h * maxSide) / w);
+                w = maxSide;
+              } else {
+                w = Math.round((w * maxSide) / h);
+                h = maxSide;
+              }
+            }
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+
+            pendingChatImage = canvas.toDataURL("image/jpeg", 0.72);
+            if (previewImgEl) previewImgEl.src = pendingChatImage;
+            if (imgPreviewBox) imgPreviewBox.style.display = "inline-flex";
+            updateChatActionButtons();
+          };
+          img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    if (removeImgBtn) {
+      removeImgBtn.addEventListener("click", () => {
+        pendingChatImage = null;
+        if (fileInput) fileInput.value = "";
+        if (imgPreviewBox) imgPreviewBox.style.display = "none";
+        updateChatActionButtons();
+      });
+    }
+
+    function resetVoiceUI() {
+      clearInterval(recInterval);
+      recSeconds = 0;
+      if (voiceTimerEl) voiceTimerEl.textContent = "0:00";
+      if (voiceBar) voiceBar.style.display = "none";
+      if (chatInput) chatInput.style.display = "block";
+      if (emojiBtn) emojiBtn.style.display = "inline-flex";
+      if (attachBtn) attachBtn.style.display = "inline-flex";
+    }
+
+    if (voiceRecordBtn) {
+      voiceRecordBtn.addEventListener("click", async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+          });
+          mediaRecorder = new MediaRecorder(stream);
+          audioChunks = [];
+
+          mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+          mediaRecorder.start();
+
+          if (chatInput) chatInput.style.display = "none";
+          if (emojiBtn) emojiBtn.style.display = "none";
+          if (attachBtn) attachBtn.style.display = "none";
+          if (voiceBar) voiceBar.style.display = "flex";
+          updateChatActionButtons();
+
+          recSeconds = 0;
+          recInterval = setInterval(() => {
+            recSeconds++;
+            const mins = Math.floor(recSeconds / 60);
+            const secs = String(recSeconds % 60).padStart(2, "0");
+            if (voiceTimerEl) voiceTimerEl.textContent = `${mins}:${secs}`;
+          }, 1000);
+        } catch (err) {
+          alert(
+            "Нет доступа к микрофону. Разрешите доступ в настройках браузера.",
+          );
+        }
+      });
+    }
+
+    if (voiceCancelBtn) {
+      voiceCancelBtn.addEventListener("click", () => {
+        if (mediaRecorder && mediaRecorder.state === "recording") {
+          mediaRecorder.onstop = null;
+          mediaRecorder.stream.getTracks().forEach((t) => t.stop());
+          mediaRecorder.stop();
+        }
+        resetVoiceUI();
+        updateChatActionButtons();
+      });
+    }
 
     if (roomData.members?.includes(currentChatUser.uid)) {
       alert("Вы уже состоите в этом сообществе!");
@@ -1197,33 +1372,240 @@ document
     codeInput.value = "";
     joinPanel.style.display = "none";
   });
+// --- ОЖИВЛЕНИЕ КНОПОК: ЭМОДЗИ, СКРЕПКА, МИКРОФОН И ПЕРЕКЛЮЧЕНИЕ ОТПРАВКИ ---
+const voiceRecordBtn = document.getElementById("voice-record-btn");
+const emojiBtn = document.getElementById("chat-emoji-btn");
+const emojiPanel = document.getElementById("emoji-picker-panel");
+const attachBtn = document.getElementById("chat-attach-btn");
+const fileInput = document.getElementById("chat-file-input");
+const imgPreviewBox = document.getElementById("chat-image-preview");
+const previewImgEl = document.getElementById("chat-preview-img");
+const removeImgBtn = document.getElementById("chat-remove-img-btn");
+const voiceBar = document.getElementById("voice-recording-bar");
+const voiceTimerEl = document.getElementById("voice-rec-timer");
+const voiceCancelBtn = document.getElementById("voice-cancel-btn");
 
-// Отправка сообщения в текущую комнату
-async function sendChatMessage() {
-  if (!currentChatUser || !chatInput) return;
-  // Защита: не даем отправить сообщение из списка слеваесли комната еще не выбрана
+let pendingChatImage = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let recInterval = null;
+let recSeconds = 0;
+
+function updateChatActionButtons() {
+  const hasText = chatInput && chatInput.value.trim().length > 0;
+  const hasMedia = Boolean(pendingChatImage);
+  const isRecording = mediaRecorder && mediaRecorder.state === "recording";
+
+  if (hasText || hasMedia || isRecording) {
+    if (voiceRecordBtn) voiceRecordBtn.style.display = "none";
+    if (sendChatBtn) sendChatBtn.style.display = "inline-flex";
+  } else {
+    if (voiceRecordBtn) voiceRecordBtn.style.display = "inline-flex";
+    if (sendChatBtn) sendChatBtn.style.display = "none";
+  }
+}
+
+if (chatInput) {
+  chatInput.addEventListener("input", updateChatActionButtons);
+}
+
+if (emojiBtn && emojiPanel) {
+  emojiBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    emojiPanel.style.display =
+      emojiPanel.style.display === "none" ? "grid" : "none";
+  });
+
+  emojiPanel.querySelectorAll(".emoji-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (chatInput) {
+        chatInput.value += btn.textContent;
+        chatInput.focus();
+        updateChatActionButtons();
+      }
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!emojiPanel.contains(e.target) && e.target !== emojiBtn) {
+      emojiPanel.style.display = "none";
+    }
+  });
+}
+
+if (attachBtn && fileInput) {
+  attachBtn.addEventListener("click", () => fileInput.click());
+
+  fileInput.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxSide = 800;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxSide || h > maxSide) {
+          if (w > h) {
+            h = Math.round((h * maxSide) / w);
+            w = maxSide;
+          } else {
+            w = Math.round((w * maxSide) / h);
+            h = maxSide;
+          }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+
+        pendingChatImage = canvas.toDataURL("image/jpeg", 0.72);
+        if (previewImgEl) previewImgEl.src = pendingChatImage;
+        if (imgPreviewBox) imgPreviewBox.style.display = "inline-flex";
+        updateChatActionButtons();
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+if (removeImgBtn) {
+  removeImgBtn.addEventListener("click", () => {
+    pendingChatImage = null;
+    if (fileInput) fileInput.value = "";
+    if (imgPreviewBox) imgPreviewBox.style.display = "none";
+    updateChatActionButtons();
+  });
+}
+
+function resetVoiceUI() {
+  clearInterval(recInterval);
+  recSeconds = 0;
+  if (voiceTimerEl) voiceTimerEl.textContent = "0:00";
+  if (voiceBar) voiceBar.style.display = "none";
+  if (chatInput) chatInput.style.display = "block";
+  if (emojiBtn) emojiBtn.style.display = "inline-flex";
+  if (attachBtn) attachBtn.style.display = "inline-flex";
+}
+
+if (voiceRecordBtn) {
+  voiceRecordBtn.addEventListener("click", async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+
+      mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+      mediaRecorder.start();
+
+      if (chatInput) chatInput.style.display = "none";
+      if (emojiBtn) emojiBtn.style.display = "none";
+      if (attachBtn) attachBtn.style.display = "none";
+      if (voiceBar) voiceBar.style.display = "flex";
+      updateChatActionButtons();
+
+      recSeconds = 0;
+      recInterval = setInterval(() => {
+        recSeconds++;
+        const mins = Math.floor(recSeconds / 60);
+        const secs = String(recSeconds % 60).padStart(2, "0");
+        if (voiceTimerEl) voiceTimerEl.textContent = `${mins}:${secs}`;
+      }, 1000);
+    } catch (err) {
+      alert("Нет доступа к микрофону. Разрешите доступ в настройках браузера.");
+    }
+  });
+}
+
+if (voiceCancelBtn) {
+  voiceCancelBtn.addEventListener("click", () => {
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.onstop = null;
+      mediaRecorder.stream.getTracks().forEach((t) => t.stop());
+      mediaRecorder.stop();
+    }
+    resetVoiceUI();
+    updateChatActionButtons();
+  });
+}
+
+// Запись сообщения в Firestore
+async function pushMessageToFirestore({
+  text = "",
+  image = null,
+  audio = null,
+}) {
+  if (!currentChatUser) return;
   if (!currentRoomId || currentRoomId === "communities") {
     alert("Сначала выберите комнату из списка слева");
     return;
   }
-  const text = chatInput.value.trim();
-  if (!text) return;
 
-  chatInput.value = "";
-  const authorName = currentChatUser.displayName || "Участник";
+  const authorName =
+    currentChatUser.displayName || currentChatUser.email || "Участник";
 
   await addDoc(getMessagesCollectionRef(currentRoomId), {
     text,
+    image,
+    audio,
     author: authorName,
+    photoURL: currentChatUser.photoURL || null,
     uid: currentChatUser.uid,
     createdAt: serverTimestamp(),
   });
 }
 
+// Отправка сообщения (текст, фото или завершение записи голоса)
+async function sendChatMessage() {
+  if (!currentChatUser) return;
+  if (!currentRoomId || currentRoomId === "communities") {
+    alert("Сначала выберите комнату из списка слева");
+    return;
+  }
+
+  // Если сейчас идёт запись голоса — останавливаем её и отправляем аудио
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    mediaRecorder.onstop = () => {
+      const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        await pushMessageToFirestore({ audio: reader.result });
+      };
+      reader.readAsDataURL(audioBlob);
+      mediaRecorder.stream.getTracks().forEach((t) => t.stop());
+      resetVoiceUI();
+      updateChatActionButtons();
+    };
+    mediaRecorder.stop();
+    return;
+  }
+
+  const text = chatInput ? chatInput.value.trim() : "";
+  const image = pendingChatImage;
+
+  if (!text && !image) return;
+
+  // Сразу очищаем поле ввода и превью
+  if (chatInput) chatInput.value = "";
+  pendingChatImage = null;
+  if (fileInput) fileInput.value = "";
+  if (imgPreviewBox) imgPreviewBox.style.display = "none";
+  if (emojiPanel) emojiPanel.style.display = "none";
+  updateChatActionButtons();
+
+  await pushMessageToFirestore({ text, image });
+}
+
 if (sendChatBtn) sendChatBtn.addEventListener("click", sendChatMessage);
 if (chatInput) {
   chatInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") sendChatMessage();
+    if (e.key === "Enter") {
+      e.preventDefault();
+      sendChatMessage();
+    }
   });
 }
 
