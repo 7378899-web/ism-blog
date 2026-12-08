@@ -445,20 +445,43 @@ const postForm = document.querySelector(".post-form");
 const navBtns = document.querySelectorAll(".nav-btn");
 const tabContents = document.querySelectorAll(".tab-content");
 
+function openTab(tabName) {
+  navBtns.forEach((b) => b.classList.remove("active"));
+  tabContents.forEach((t) => (t.style.display = "none"));
+
+  const targetBtn = document.querySelector(`.nav-btn[data-tab="${tabName}"]`);
+  const targetTab = document.getElementById(`tab-${tabName}`);
+
+  if (targetBtn) targetBtn.classList.add("active");
+  if (targetTab) targetTab.style.display = "block";
+
+  // ЗАПУСК ОБЩЕГО ЧАТА ПРИ ОТКРЫТИИ ВКЛАДКИ "ЧАТ"
+  if (tabName === "chat") {
+    switchChatRoom("general");
+  }
+
+  // Записываем вкладку в адресную строку (#blog, #portfolio, #chat)
+  if (window.location.hash !== `#${tabName}`) {
+    window.location.hash = tabName;
+  }
+}
+
 navBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
-    navBtns.forEach((b) => b.classList.remove("active"));
-    tabContents.forEach((t) => (t.style.display = "none"));
-
-    btn.classList.add("active");
-    const targetTab = document.getElementById(`tab-${btn.dataset.tab}`);
-    if (targetTab) targetTab.style.display = "block";
-    // ДОБАВЛЯЕМ ЗАПУСК ОБЩЕГО ЧАТА ПРИ ОТКРЫТИИ ВКЛАДКИ "ЧАТ"
-    if (btn.dataset.tab === "chat") {
-      switchChatRoom("general");
-    }
+    openTab(btn.dataset.tab);
   });
 });
+
+// Проверка вкладки при загрузке/обновлении страницы и кнопке "Назад"
+function syncTabWithHash() {
+  const hash = window.location.hash.replace("#", "");
+  const validTabs = ["blog", "portfolio", "chat"];
+  const tabToOpen = validTabs.includes(hash) ? hash : "blog";
+  openTab(tabToOpen);
+}
+
+window.addEventListener("DOMContentLoaded", syncTabWithHash);
+window.addEventListener("hashchange", syncTabWithHash);
 
 // --- ЛОГИКА РАЗДЕЛА «ПОРТФОЛИО» ---
 const portfolioGrid = document.getElementById("portfolio-grid");
@@ -830,7 +853,6 @@ function getMessagesCollectionRef(roomId) {
 }
 
 // Переключение между Общим чатом и закрытыми сообществами
-
 function switchChatRoom(roomId) {
   currentRoomId = roomId;
   const titleEl = document.getElementById("chat-header-title");
@@ -840,12 +862,16 @@ function switchChatRoom(roomId) {
   const modeCommunitiesBtn = document.getElementById("mode-communities-btn");
   const chatForm = document.getElementById("chat-form");
   const communitiesSection = document.getElementById("communities-section");
-  const messagesContainer = document.getElementById("chat-messages"); // проверьте ваш id блока сообщений
+  const messagesContainer = document.getElementById("chat-messages");
+  const leaveRoomBtn = document.getElementById("leave-room-btn");
+  const deleteRoomBtn = document.getElementById("delete-room-btn");
 
   // 1. РЕЖИМ: ОБЩИЙ ЧАТ
   if (roomId === "general") {
     if (titleEl) titleEl.textContent = "💬 Общий чат";
     if (ownerPanel) ownerPanel.style.display = "none";
+    if (leaveRoomBtn) leaveRoomBtn.style.display = "none";
+    if (deleteRoomBtn) deleteRoomBtn.style.display = "none";
     if (backToGeneralBtn) backToGeneralBtn.style.display = "none";
     if (communitiesSection) communitiesSection.style.display = "none";
     if (chatForm && currentChatUser) chatForm.style.display = "flex";
@@ -864,7 +890,6 @@ function switchChatRoom(roomId) {
     modeGeneralBtn?.classList.remove("active");
     modeCommunitiesBtn?.classList.add("active");
 
-    // Очищаем сообщения общего чата, пока комната не выбрана
     if (messagesContainer) {
       messagesContainer.innerHTML =
         '<div class="empty-chat-hint">Выберите комнату из списка слева</div>';
@@ -882,8 +907,16 @@ function switchChatRoom(roomId) {
 
     modeGeneralBtn?.classList.remove("active");
     modeCommunitiesBtn?.classList.add("active");
+    const isOwner = Boolean(
+      room && currentChatUser && room.ownerId === currentChatUser.uid,
+    );
+    if (deleteRoomBtn) {
+      deleteRoomBtn.style.display = isOwner ? "inline-flex" : "none";
+    }
+    if (leaveRoomBtn) {
+      leaveRoomBtn.style.display = !isOwner && room ? "inline-flex" : "none";
+    }
 
-    // Показываем панель владельца, если текущий пользователь создатель
     if (ownerPanel) {
       const isOwner =
         room && currentChatUser && room.ownerId === currentChatUser.uid;
@@ -896,18 +929,17 @@ function switchChatRoom(roomId) {
       }
     }
 
-    // Подсвечиваем активную комнату в списке слева
     document.querySelectorAll(".room-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.roomId === roomId);
     });
   }
-  // Загружаем сообщения только если это "general" или конкретная комната
+
   if (roomId === "communities") {
     if (typeof unsubscribeChat === "function") unsubscribeChat();
   } else {
     startMessagesListener(roomId);
   }
-} // <-- Эта скобка закрывает функцию switchChatRoom
+}
 
 // --- ОБРАБОТЧИКИ КНОПОК (вынесены наружу, срабатывают 1 раз) ---
 document.getElementById("mode-general-btn")?.addEventListener("click", () => {
@@ -924,7 +956,122 @@ document
   ?.addEventListener("click", () => {
     switchChatRoom("general");
   });
+// Выход из комнаты (для участников)
+document
+  .getElementById("leave-room-btn")
+  ?.addEventListener("click", async () => {
+    if (
+      !currentRoomId ||
+      currentRoomId === "general" ||
+      currentRoomId === "communities"
+    )
+      return;
+    if (!currentChatUser) return;
 
+    const room = userRoomsMap[currentRoomId];
+    const roomName = room?.name || "эту комнату";
+    if (!confirm(`Вы действительно хотите выйти из сообщества «${roomName}»?`))
+      return;
+
+    try {
+      await updateDoc(doc(db, "rooms", currentRoomId), {
+        members: arrayRemove(currentChatUser.uid),
+      });
+      switchChatRoom("communities");
+    } catch (err) {
+      console.error("Ошибка при выходе из комнаты:", err);
+      alert("Не удалось выйти из комнаты.");
+    }
+  });
+
+// Удаление комнаты (для создателя)
+document
+  .getElementById("delete-room-btn")
+  ?.addEventListener("click", async () => {
+    if (
+      !currentRoomId ||
+      currentRoomId === "general" ||
+      currentRoomId === "communities"
+    )
+      return;
+    if (!currentChatUser) return;
+
+    const room = userRoomsMap[currentRoomId];
+    if (!room || room.ownerId !== currentChatUser.uid) return;
+
+    if (
+      !confirm(
+        `Удалить сообщество «${room.name}» навсегда? Все участники потеряют к нему доступ.`,
+      )
+    )
+      return;
+
+    try {
+      await deleteDoc(doc(db, "rooms", currentRoomId));
+      switchChatRoom("communities");
+    } catch (err) {
+      console.error("Ошибка при удалении комнаты:", err);
+      alert(
+        "Не удалось удалить комнату. Проверьте правила безопасности Firebase.",
+      );
+    }
+  });
+// --- ЗАГРУЗКА СПИСКА КОМНАТ ПОЛЬЗОВАТЕЛЯ ---
+function startRoomsListener() {
+  if (!currentChatUser) return;
+  if (typeof unsubscribeRooms === "function" && unsubscribeRooms) {
+    unsubscribeRooms();
+  }
+
+  const roomsQuery = query(
+    collection(db, "rooms"),
+    where("members", "array-contains", currentChatUser.uid),
+  );
+
+  unsubscribeRooms = onSnapshot(roomsQuery, (snapshot) => {
+    userRoomsMap = {};
+    const roomListEl = document.getElementById("room-list");
+    if (!roomListEl) return;
+
+    roomListEl.innerHTML = "";
+
+    if (snapshot.empty) {
+      roomListEl.innerHTML =
+        '<div class="empty-rooms-hint">У вас пока нет комнат. Создайте свою или вступите по коду.</div>';
+      return;
+    }
+
+    snapshot.forEach((docSnap) => {
+      const roomData = docSnap.data();
+      const roomId = docSnap.id;
+      userRoomsMap[roomId] = roomData;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "room-item";
+      if (currentRoomId === roomId) btn.classList.add("active");
+      btn.dataset.roomId = roomId;
+      btn.textContent = `🔒 ${roomData.name || "Без названия"}`;
+
+      btn.addEventListener("click", () => {
+        switchChatRoom(roomId);
+      });
+
+      roomListEl.appendChild(btn);
+    });
+
+    if (
+      currentRoomId !== "general" &&
+      currentRoomId !== "communities" &&
+      userRoomsMap[currentRoomId]
+    ) {
+      const activeRoom = userRoomsMap[currentRoomId];
+      if (activeRoom.ownerId === currentChatUser.uid) {
+        renderJoinRequests(currentRoomId, activeRoom.requests || []);
+      }
+    }
+  });
+}
 // Слушатель сообщений выбранной комнаты
 function formatChatDateLabel(dateObj) {
   const now = new Date();

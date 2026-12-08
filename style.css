@@ -1342,64 +1342,64 @@ body.light-theme .theme-icon-btn:hover {
   color: var(--accent-red);
   background: rgba(239, 68, 68, 0.12);
 }
-@media (max-width: 640px) {
-  /* Разделитель дат («Сегодня», «Вчера», «5 декабря») */
-  .chat-date-divider {
-    align-self: center;
-    margin: 8px 0 4px;
-    text-align: center;
-  }
-
-  .chat-date-divider span {
-    display: inline-block;
-    background: var(--bg-chat-panel);
-    border: 1px solid var(--border-chat);
-    color: var(--text-muted);
-    font-size: 11.5px;
-    font-weight: 500;
-    padding: 3px 12px;
-    border-radius: 999px;
-  }
-
-  /* Аккуратный крестик удаления: скрыт в покое, появляется при наведении или выборе */
-  .chat-del-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border-radius: 50%;
-    font-size: 13px;
-    line-height: 1;
-    opacity: 0;
-    pointer-events: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition:
-      opacity 0.15s ease,
-      color 0.15s ease,
-      background-color 0.15s ease;
-  }
-
-  .chat-msg-row:hover .chat-del-btn,
-  .chat-msg-row.selected .chat-del-btn {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .chat-del-btn:hover {
-    color: var(--accent-red);
-    background: rgba(239, 68, 68, 0.14);
-  }
+/* Разделитель дат («Сегодня», «Вчера», «5 декабря») — работает на всех экранах */
+.chat-date-divider {
+  align-self: center;
+  margin: 8px 0 4px;
+  text-align: center;
 }
+
+.chat-date-divider span {
+  display: inline-block;
+  background: var(--bg-chat-panel);
+  border: 1px solid var(--border-chat);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 3px 12px;
+  border-radius: 999px;
+}
+
+/* Аккуратный крестик удаления */
+.chat-del-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition:
+    opacity 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.chat-msg-row:hover .chat-del-btn,
+.chat-msg-row.selected .chat-del-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chat-del-btn:hover {
+  color: var(--accent-red);
+  background: rgba(239, 68, 68, 0.14);
+}
+
 /* --- АДАПТИВНОСТЬ --- */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   body {
     padding: 14px;
+    overflow-x: hidden;
   }
   .header-bar {
     gap: 10px 6px;
@@ -1456,15 +1456,56 @@ body.light-theme .theme-icon-btn:hover {
   #portfolio-form,
   .chat-layout {
     flex-direction: column;
+    width: 100%;
+    max-width: 100%;
   }
   #portfolio-form {
     display: flex;
   }
-  .chat-sidebar {
+  .chat-sidebar,
+  .chat-main {
     width: 100%;
+    min-width: 0;
     box-sizing: border-box;
   }
   .chat-messages {
     height: clamp(190px, 42vh, 300px);
   }
+}
+css .btn-danger {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: #ef4444;
+  color: #fff;
+}
+.btn-danger {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-chat);
+  background: var(--bg-chat-item);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #f87171;
 }
