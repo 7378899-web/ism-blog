@@ -8,7 +8,7 @@
   </head>
   <body>
     <div class="container">
-            <div class="header-bar">
+      <div class="header-bar">
         <h1>Мой блог</h1>
 
         <nav class="main-nav">
@@ -21,7 +21,10 @@
           <button type="button" class="nav-btn" data-tab="chat">Чат</button>
         </nav>
 
-        <div id="user-panel" style="display: flex; align-items: center; gap: 10px">
+        <div
+          id="user-panel"
+          style="display: flex; align-items: center; gap: 10px"
+        >
           <button type="button" class="mode-btn" id="open-modal-btn">
             Войти
           </button>
@@ -54,10 +57,21 @@
             title="Переключить тему"
             aria-label="Переключить тему"
           >
-             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="4"></circle>
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-        </svg>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="4"></circle>
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+              ></path>
+            </svg>
           </button>
         </div>
       </div>
@@ -79,10 +93,12 @@
             id="postText"
             placeholder="Текст вашей записи..."
           ></textarea>
-         <div class="form-buttons">
-  <button type="button" id="publishBtn">Опубликовать</button>
-  <button type="button" id="cancelEditBtn" style="display: none;">Отмена</button>
-</div>
+          <div class="form-buttons">
+            <button type="button" id="publishBtn">Опубликовать</button>
+            <button type="button" id="cancelEditBtn" style="display: none">
+              Отмена
+            </button>
+          </div>
         </section>
 
         <h2>Записи в блоге</h2>
@@ -118,171 +134,442 @@
         <section class="post-form" id="portfolio-form" style="display: none">
           <h2>Добавить проект в портфолио</h2>
           <input type="text" id="proj-title" placeholder="Название проекта" />
+          <select id="proj-category" class="tag-select">
+            <option value="Сайты">Сайты</option>
+            <option value="Боты">Боты</option>
+            <option value="Дизайн">Дизайн</option>
+            <option value="Другое">Другое</option>
+          </select>
           <input
             type="text"
             id="proj-img"
             placeholder="Ссылка на картинку (необязательно)"
           />
 
-<div class="file-upload-box">
-  <input type="file" id="proj-file" accept="image/*" multiple hidden>
-  <label for="proj-file" class="file-upload-btn">Выбрать файлы</label>
-  <span id="file-upload-status" class="file-upload-status">Файл не выбран</span>
-</div>
-<div id="proj-files-preview" class="files-preview-list"></div>
+          <div class="file-upload-box">
+            <input
+              type="file"
+              id="proj-file"
+              accept="image/*"
+              multiple
+              hidden
+            />
+            <label for="proj-file" class="file-upload-btn">Выбрать файлы</label>
+            <span id="file-upload-status" class="file-upload-status"
+              >Файл не выбран</span
+            >
+          </div>
+          <div id="proj-files-preview" class="files-preview-list"></div>
           <input
             type="text"
             id="proj-link"
-            placeholder="Ссылка на проект (GitHub / сайт)"
+            placeholder="Ссылка на рабочий проект / сайт (необязательно)"
+          />
+          <input
+            type="text"
+            id="proj-github"
+            placeholder="Ссылка на код GitHub (необязательно)"
           />
           <textarea id="proj-desc" placeholder="Описание проекта..."></textarea>
           <button type="button" id="add-project-btn">Добавить проект</button>
-          <button type="button" id="cancel-project-btn" style="display: none; margin-left: 10px;">Отмена</button>
+          <button
+            type="button"
+            id="cancel-project-btn"
+            style="display: none; margin-left: 10px"
+          >
+            Отмена
+          </button>
         </section>
+        <div id="portfolio-filters" class="tags-filter">
+          <button type="button" class="filter-btn active" data-category="all">
+            Все
+          </button>
+          <button type="button" class="filter-btn" data-category="Сайты">
+            Сайты
+          </button>
+          <button type="button" class="filter-btn" data-category="Боты">
+            Боты
+          </button>
+          <button type="button" class="filter-btn" data-category="Дизайн">
+            Дизайн
+          </button>
+          <button type="button" class="filter-btn" data-category="Другое">
+            Другое
+          </button>
+        </div>
 
         <h2>Моё портфолио</h2>
         <div class="portfolio-grid" id="portfolio-grid"></div>
       </div>
 
-<!-- 3. ЖИВОЙ ЧАТ И СООБЩЕСТВА -->
-<div id="tab-chat" class="tab-content" style="display: none">
-  <div class="chat-layout">
-    
-    <!-- ЛЕВАЯ БОКОВАЯ ПАНЕЛЬ -->
-    <aside id="chat-rooms-controls" class="chat-sidebar">
-      <!-- Главные вкладки чата -->
-      <div class="sidebar-mode-tabs">
-        <button type="button" id="mode-general-btn" class="mode-tab-btn active" >💬 Общий</button>
-        <button type="button" id="mode-communities-btn" class="mode-tab-btn">🔒 Сообщества</button>
-      </div>
+      <!-- 3. ЖИВОЙ ЧАТ И СООБЩЕСТВА -->
+      <div id="tab-chat" class="tab-content" style="display: none">
+        <div class="chat-layout">
+          <!-- ЛЕВАЯ БОКОВАЯ ПАНЕЛЬ -->
+          <aside id="chat-rooms-controls" class="chat-sidebar">
+            <!-- Главные вкладки чата -->
+            <div class="sidebar-mode-tabs">
+              <button
+                type="button"
+                id="mode-general-btn"
+                class="mode-tab-btn active"
+              >
+                💬 Общий
+              </button>
+              <button
+                type="button"
+                id="mode-communities-btn"
+                class="mode-tab-btn"
+              >
+                🔒 Сообщества
+              </button>
+            </div>
 
-      <!-- Раздел закрытых сообществ (показывается при выборе вкладки «Сообщества») -->
-      <div id="communities-section" class="communities-section">
-        <div class="sidebar-actions">
-          <button type="button" id="toggle-create-room-btn" class="room-action-btn">+ Создать</button>
-          <button type="button" id="toggle-join-room-btn" class="room-action-btn btn-outline">Вступить</button>
-        </div>
+            <!-- Раздел закрытых сообществ (показывается при выборе вкладки «Сообщества») -->
+            <div id="communities-section" class="communities-section">
+              <div class="sidebar-actions">
+                <button
+                  type="button"
+                  id="toggle-create-room-btn"
+                  class="room-action-btn"
+                >
+                  + Создать
+                </button>
+                <button
+                  type="button"
+                  id="toggle-join-room-btn"
+                  class="room-action-btn btn-outline"
+                >
+                  Вступить
+                </button>
+              </div>
 
-        <!-- Форма создания комнаты -->
-        <div id="create-room-panel" class="sidebar-form" style="display: none">
-          <input type="text" id="new-room-name" placeholder="Название комнаты..." maxlength="40" />
-          <div class="sidebar-form-btns">
-            <button type="button" id="confirm-create-room-btn">Создать</button>
-            <button type="button" id="cancel-create-room-btn" class="btn-secondary">Отмена</button>
-          </div>
-        </div>
+              <!-- Форма создания комнаты -->
+              <div
+                id="create-room-panel"
+                class="sidebar-form"
+                style="display: none"
+              >
+                <input
+                  type="text"
+                  id="new-room-name"
+                  placeholder="Название комнаты..."
+                  maxlength="40"
+                />
+                <div class="sidebar-form-btns">
+                  <button type="button" id="confirm-create-room-btn">
+                    Создать
+                  </button>
+                  <button
+                    type="button"
+                    id="cancel-create-room-btn"
+                    class="btn-secondary"
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </div>
 
-        <!-- Форма входа по коду -->
-        <div id="join-room-panel" class="sidebar-form" style="display: none">
-          <input type="text" id="join-room-code" placeholder="Код приглашения..." maxlength="10" />
-          <div class="sidebar-form-btns">
-            <button type="button" id="confirm-join-room-btn">Заявка</button>
-            <button type="button" id="cancel-join-room-btn" class="btn-secondary">Отмена</button>
-          </div>
-        </div>
+              <!-- Форма входа по коду -->
+              <div
+                id="join-room-panel"
+                class="sidebar-form"
+                style="display: none"
+              >
+                <input
+                  type="text"
+                  id="join-room-code"
+                  placeholder="Код приглашения..."
+                  maxlength="10"
+                />
+                <div class="sidebar-form-btns">
+                  <button type="button" id="confirm-join-room-btn">
+                    Заявка
+                  </button>
+                  <button
+                    type="button"
+                    id="cancel-join-room-btn"
+                    class="btn-secondary"
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </div>
 
-        <!-- Список закрытых комнат и личных диалогов -->
-        <div id="room-list" class="room-list"></div>
-      </div>
-    </aside>
+              <!-- Список закрытых комнат и личных диалогов -->
+              <div id="room-list" class="room-list"></div>
+            </div>
+          </aside>
 
+          <!-- ПРАВАЯ ОБЛАСТЬ (переписка) -->
+          <div class="chat-main">
+            <div class="chat-main-header">
+              <button
+                type="button"
+                id="back-to-general-btn"
+                class="btn-outline"
+                style="display: none"
+              >
+                &larr; Общий чат
+              </button>
+              <h2 id="chat-header-title">💬 Общий чат</h2>
 
-    <!-- ПРАВАЯ ОБЛАСТЬ (переписка) -->
-    <div class="chat-main">
-        <div class="chat-main-header">
-        <button type="button" id="back-to-general-btn" class="btn-outline"
-        style="display: none;">&larr; Общий чат</button>
-        <h2 id="chat-header-title">💬 Общий чат</h2>
+              <!-- Кнопки управления комнатой (справа в шапке) -->
+              <div
+                class="chat-header-actions"
+                style="margin-left: auto; display: flex; gap: 8px"
+              >
+                <button
+                  type="button"
+                  id="leave-room-btn"
+                  class="btn-outline"
+                  style="display: none"
+                >
+                  🚪 Выйти
+                </button>
+                <button
+                  type="button"
+                  id="delete-room-btn"
+                  class="btn-danger"
+                  style="display: none"
+                >
+                  🗑 Удалить комнату
+                </button>
+              </div>
+            </div>
+            <!-- Панель создателя комнаты -->
+            <div
+              id="room-owner-panel"
+              class="room-owner-panel"
+              style="display: none"
+            >
+              <div class="room-invite-info">
+                Код приглашения: <strong id="current-room-code"></strong>
+              </div>
+              <div id="room-requests-list" class="room-requests-list"></div>
+            </div>
 
-        <!-- Кнопки управления комнатой (справа в шапке) -->
-        <div class="chat-header-actions" style="margin-left: auto; display: flex; gap: 8px;">
-          <button type="button" id="leave-room-btn" class="btn-outline" style="display: none;">🚪 Выйти</button>
-          <button type="button" id="delete-room-btn" class="btn-danger" style="display: none;">🗑 Удалить комнату</button>
-        </div>
-      </div>
-      <!-- Панель создателя комнаты -->
-      <div id="room-owner-panel" class="room-owner-panel" style="display: none">
-        <div class="room-invite-info">
-          Код приглашения: <strong id="current-room-code"></strong>
-        </div>
-        <div id="room-requests-list" class="room-requests-list"></div>
-      </div>
+            <div class="chat-box">
+              <div id="chat-messages" class="chat-messages"></div>
 
-      <div class="chat-box">
-        <div id="chat-messages" class="chat-messages"></div>
+              <p id="chat-login-hint" class="chat-login-hint">
+                Войдите в аккаунт, чтобы отправлять сообщения и создавать
+                закрытые сообщества.
+              </p>
+              <div
+                id="chat-image-preview"
+                class="chat-image-preview"
+                style="display: none"
+              >
+                <img id="chat-preview-img" src="" alt="Превью" />
+                <button
+                  type="button"
+                  id="chat-remove-img-btn"
+                  title="Убрать фото"
+                >
+                  ✕
+                </button>
+              </div>
 
-        <p id="chat-login-hint" class="chat-login-hint">
-          Войдите в аккаунт, чтобы отправлять сообщения и создавать закрытые сообщества.
-        </p>
-                <div id="chat-image-preview" class="chat-image-preview" style="display: none;">
-          <img id="chat-preview-img" src="" alt="Превью" />
-          <button type="button" id="chat-remove-img-btn" title="Убрать фото">✕</button>
-        </div>
+              <div
+                id="chat-form"
+                class="chat-form"
+                style="display: none; position: relative"
+              >
+                <!-- Панель быстрых эмодзи -->
+                <div
+                  id="emoji-picker-panel"
+                  class="emoji-picker-panel"
+                  style="display: none"
+                >
+                  <button type="button" class="emoji-item">😀</button>
+                  <button type="button" class="emoji-item">😂</button>
+                  <button type="button" class="emoji-item">🥰</button>
+                  <button type="button" class="emoji-item">😎</button>
+                  <button type="button" class="emoji-item">🤔</button>
+                  <button type="button" class="emoji-item">👍</button>
+                  <button type="button" class="emoji-item">🔥</button>
+                  <button type="button" class="emoji-item">❤️</button>
+                  <button type="button" class="emoji-item">🎉</button>
+                  <button type="button" class="emoji-item">🙏</button>
+                  <button type="button" class="emoji-item">😭</button>
+                  <button type="button" class="emoji-item">👀</button>
+                </div>
 
-        <div id="chat-form" class="chat-form" style="display: none; position: relative;">
-          <!-- Панель быстрых эмодзи -->
-          <div id="emoji-picker-panel" class="emoji-picker-panel" style="display: none;">
-            <button type="button" class="emoji-item">😀</button>
-            <button type="button" class="emoji-item">😂</button>
-            <button type="button" class="emoji-item">🥰</button>
-            <button type="button" class="emoji-item">😎</button>
-            <button type="button" class="emoji-item">🤔</button>
-            <button type="button" class="emoji-item">👍</button>
-            <button type="button" class="emoji-item">🔥</button>
-            <button type="button" class="emoji-item">❤️</button>
-            <button type="button" class="emoji-item">🎉</button>
-            <button type="button" class="emoji-item">🙏</button>
-            <button type="button" class="emoji-item">👏</button>
-            <button type="button" class="emoji-item">💯</button>
-          </div>
+                <!-- Всплывающее меню скрепки (как в Telegram) -->
+                <div
+                  id="attach-menu-panel"
+                  class="attach-menu-panel"
+                  style="display: none"
+                >
+                  <button
+                    type="button"
+                    id="attach-photo-btn"
+                    class="attach-menu-item"
+                  >
+                    <span>🖼</span> Фото
+                  </button>
+                  <button
+                    type="button"
+                    id="attach-doc-btn"
+                    class="attach-menu-item"
+                  >
+                    <span>📄</span> Файл
+                  </button>
+                  <button
+                    type="button"
+                    id="attach-location-btn"
+                    class="attach-menu-item"
+                  >
+                    <span>📍</span> Геопозиция
+                  </button>
+                  <button
+                    type="button"
+                    id="attach-wallet-btn"
+                    class="attach-menu-item"
+                  >
+                    <span>💳</span> Кошелёк
+                  </button>
+                </div>
 
-          <div class="chat-input-pill" id="chat-input-pill">
-            <!-- Обычный режим ввода -->
-            <button type="button" id="chat-emoji-btn" class="input-icon-btn" title="Эмодзи">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
-            </button>
+                <div class="chat-input-pill" id="chat-input-pill">
+                  <!-- Обычный режим ввода -->
+                  <button
+                    type="button"
+                    id="chat-emoji-btn"
+                    class="input-icon-btn"
+                    title="Эмодзи"
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+                      <line x1="9" y1="9" x2="9.01" y2="9"></line>
+                      <line x1="15" y1="9" x2="15.01" y2="9"></line>
+                    </svg>
+                  </button>
 
-            <input
-              type="text"
-              id="chat-input"
-              placeholder="Сообщение..."
-              autocomplete="off"
-            />
+                  <input
+                    type="text"
+                    id="chat-input"
+                    placeholder="Сообщение..."
+                    autocomplete="off"
+                  />
 
-            <input type="file" id="chat-file-input" accept="image/*" style="display: none;" />
+                  <!-- Скрытые поля выбора фото и документа -->
+                  <input
+                    type="file"
+                    id="chat-file-input"
+                    accept="image/*"
+                    style="display: none"
+                  />
+                  <input
+                    type="file"
+                    id="chat-doc-input"
+                    style="display: none"
+                  />
 
-            <button type="button" id="chat-attach-btn" class="input-icon-btn" title="Прикрепить фото или камеру">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
-            </button>
+                  <button
+                    type="button"
+                    id="chat-attach-btn"
+                    class="input-icon-btn"
+                    title="Прикрепить"
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"
+                      ></path>
+                    </svg>
+                  </button>
 
-            <!-- Режим записи голоса (скрыт, пока не нажали микрофон) -->
-            <div id="voice-recording-bar" class="voice-recording-bar" style="display: none;">
-              <span class="voice-rec-dot"></span>
-              <span id="voice-rec-timer">0:00</span>
-              <button type="button" id="voice-cancel-btn" class="voice-cancel-btn">Отмена</button>
+                  <!-- Режим записи голоса (скрыт, пока не нажали микрофон) -->
+                  <div
+                    id="voice-recording-bar"
+                    class="voice-recording-bar"
+                    style="display: none"
+                  >
+                    <span class="voice-rec-dot"></span>
+                    <span id="voice-rec-timer">0:00</span>
+                    <button
+                      type="button"
+                      id="voice-cancel-btn"
+                      class="voice-cancel-btn"
+                    >
+                      Отмена
+                    </button>
+                  </div>
+
+                  <!-- Кнопка микрофона ВНУТРИ капсулы -->
+                  <button
+                    type="button"
+                    id="voice-record-btn"
+                    class="circle-action-btn inside-pill"
+                    title="Голосовое сообщение"
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"
+                      ></path>
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                      <line x1="12" y1="19" x2="12" y2="22"></line>
+                    </svg>
+                  </button>
+
+                  <!-- Кнопка отправки ВНУТРИ капсулы -->
+                  <button
+                    type="button"
+                    id="send-chat-btn"
+                    class="circle-action-btn inside-pill"
+                    style="display: none"
+                    title="Отправить"
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <line x1="22" y1="2" x2="11" y2="13"></line>
+                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-
-          <!-- Кнопка микрофона (показывается, когда поле пустое) -->
-          <button type="button" id="voice-record-btn" class="circle-action-btn" title="Голосовое сообщение">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
-          </button>
-
-          <!-- Кнопка отправки (показывается, когда есть текст, фото или идёт запись) -->
-          <button type="button" id="send-chat-btn" class="circle-action-btn" style="display: none;" title="Отправить">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-          </button>
         </div>
-
       </div>
     </div>
-
-  </div>
-</div>
-
-
-
-
 
     <!-- МОДАЛЬНОЕ ОКНО ВХОДА / РЕГИСТРАЦИИ -->
     <div id="auth-modal" class="modal">
@@ -332,6 +619,22 @@
 
         <button type="button" id="google-login-btn">Войти через Google</button>
         <p id="auth-error"></p>
+      </div>
+    </div>
+    <div id="project-modal" class="project-modal" style="display: none">
+      <div class="project-modal-content">
+        <button
+          type="button"
+          id="close-project-modal"
+          class="project-modal-close"
+          aria-label="Закрыть"
+        >
+          ×
+        </button>
+        <div id="project-modal-media" class="project-modal-media"></div>
+        <h2 id="project-modal-title"></h2>
+        <p id="project-modal-desc" class="project-modal-desc"></p>
+        <div id="project-modal-links" class="project-actions"></div>
       </div>
     </div>
 

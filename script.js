@@ -576,6 +576,12 @@ if (projFileInput) {
   });
 }
 
+function normalizeUrl(raw) {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return "";
+  return trimmed.startsWith("http") ? trimmed : `https://${trimmed}`;
+}
+
 function resetPortfolioForm() {
   editingProjectId = null;
   selectedProjectFiles = [];
@@ -585,6 +591,8 @@ function resetPortfolioForm() {
   if (projFileInput) projFileInput.value = "";
   if (filesPreviewContainer) filesPreviewContainer.innerHTML = "";
   document.getElementById("proj-link").value = "";
+  const githubInput = document.getElementById("proj-github");
+  if (githubInput) githubInput.value = "";
   document.getElementById("proj-desc").value = "";
   if (addProjBtn) addProjBtn.textContent = "Добавить проект";
   if (cancelProjBtn) cancelProjBtn.style.display = "none";
@@ -598,10 +606,12 @@ if (addProjBtn) {
   addProjBtn.addEventListener("click", async () => {
     const title = document.getElementById("proj-title").value.trim();
     const imgUrl = document.getElementById("proj-img").value.trim();
-    const rawLink = document.getElementById("proj-link").value.trim();
-    const link =
-      rawLink && !rawLink.startsWith("http") ? `https://${rawLink}` : rawLink;
+    const link = normalizeUrl(document.getElementById("proj-link").value);
+    const githubInput = document.getElementById("proj-github");
+    const github = normalizeUrl(githubInput ? githubInput.value : "");
     const desc = document.getElementById("proj-desc").value.trim();
+    const category =
+      document.getElementById("proj-category")?.value || "Другое";
 
     if (!title || !desc) return alert("Заполните название и описание проекта");
 
@@ -624,17 +634,21 @@ if (addProjBtn) {
     if (editingProjectId) {
       await updateDoc(doc(db, "portfolio", editingProjectId), {
         title,
+        category,
         img: mainImg,
         images: finalImages,
         link,
+        github,
         desc,
       });
     } else {
       await addDoc(collection(db, "portfolio"), {
         title,
+        category,
         img: mainImg,
         images: finalImages,
         link,
+        github,
         desc,
         createdAt: serverTimestamp(),
       });
@@ -644,8 +658,55 @@ if (addProjBtn) {
     loadPortfolio(true);
   });
 }
+function attachImageFallback(imgEl, label = "Нет превью") {
+  if (!imgEl) return;
+
+  const getFallback = () => {
+    const parent = imgEl.parentElement;
+    if (!parent) return null;
+    let box = parent.querySelector(".no-preview");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "no-preview";
+      box.textContent = label;
+      imgEl.insertAdjacentElement("afterend", box);
+    }
+    return box;
+  };
+
+  imgEl.addEventListener("error", () => {
+    imgEl.style.display = "none";
+    const box = getFallback();
+    if (box) box.style.display = "flex";
+  });
+
+  imgEl.addEventListener("load", () => {
+    imgEl.style.display = "block";
+    const box = imgEl.parentElement?.querySelector(".no-preview");
+    if (box) box.style.display = "none";
+  });
+
+  if (imgEl.complete && imgEl.naturalWidth === 0) {
+    imgEl.dispatchEvent(new Event("error"));
+  }
+}
+let activePortfolioCategory = "all";
+let lastPortfolioIsAdmin = false;
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("#portfolio-filters .filter-btn");
+  if (!btn) return;
+
+  activePortfolioCategory = btn.dataset.category || "all";
+  document
+    .querySelectorAll("#portfolio-filters .filter-btn")
+    .forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  loadPortfolio(lastPortfolioIsAdmin);
+});
 
 async function loadPortfolio(isAdmin = false) {
+  lastPortfolioIsAdmin = isAdmin;
   if (!portfolioGrid) return;
   const q = query(collection(db, "portfolio"));
   const snapshot = await getDocs(q);
@@ -653,6 +714,14 @@ async function loadPortfolio(isAdmin = false) {
 
   snapshot.forEach((docSnap) => {
     const item = docSnap.data();
+    const itemCategory = item.category || "Другое";
+    if (
+      activePortfolioCategory !== "all" &&
+      itemCategory !== activePortfolioCategory
+    ) {
+      return;
+    }
+
     const validImages = (
       Array.isArray(item.images) && item.images.length > 0
         ? item.images
@@ -689,19 +758,25 @@ async function loadPortfolio(isAdmin = false) {
       <div class="project-card-body">
         <h3>${item.title}</h3>
         <p>${item.desc}</p>
-        <div class="project-actions">
-          ${item.link ? `<a href="${item.link}" target="_blank" class="project-link">Смотреть проект →</a>` : ""}
-          ${
-            isAdmin
-              ? `
-            <button type="button" class="edit-btn">Редактировать</button>
-            <button type="button" class="delete-btn">Удалить</button>
-          `
-              : ""
-          }
-        </div>
+                ${
+                  item.link || item.github
+                    ? `<div class="project-actions">
+                ${item.link ? `<a href="${item.link}" target="_blank" rel="noopener noreferrer" class="project-link">Открыть проект →</a>` : ""}
+                ${item.github ? `<a href="${item.github}" target="_blank" rel="noopener noreferrer" class="project-github-link">&lt;/&gt; GitHub</a>` : ""}
+              </div>`
+                    : ""
+                }
+        ${
+          isAdmin
+            ? `<div class="project-admin-actions">
+                <button type="button" class="edit-btn">Редактировать</button>
+                <button type="button" class="delete-btn">Удалить</button>
+              </div>`
+            : ""
+        }
       </div>
     `;
+    attachImageFallback(card.querySelector(".project-main-img"));
 
     // Переключение фото в галерее карточки
     if (validImages.length > 1) {
@@ -725,6 +800,8 @@ async function loadPortfolio(isAdmin = false) {
         document.getElementById("proj-title").value = item.title || "";
         document.getElementById("proj-img").value = "";
         document.getElementById("proj-link").value = item.link || "";
+        const githubInput = document.getElementById("proj-github");
+        if (githubInput) githubInput.value = item.github || "";
         document.getElementById("proj-desc").value = item.desc || "";
         renderFilesPreview();
         if (addProjBtn) addProjBtn.textContent = "Сохранить изменения";
@@ -742,8 +819,88 @@ async function loadPortfolio(isAdmin = false) {
         }
       });
     }
+    card.style.cursor = "pointer";
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("a, button")) return;
+      openProjectModal(item, validImages);
+    });
 
     portfolioGrid.appendChild(card);
+  });
+}
+function openProjectModal(item, validImages) {
+  const modal = document.getElementById("project-modal");
+  const mediaBox = document.getElementById("project-modal-media");
+  const titleEl = document.getElementById("project-modal-title");
+  const descEl = document.getElementById("project-modal-desc");
+  const linksEl = document.getElementById("project-modal-links");
+  if (!modal) return;
+
+  titleEl.textContent = item.title || "";
+  descEl.textContent = item.desc || "";
+
+  if (validImages.length > 0) {
+    mediaBox.style.display = "block";
+    mediaBox.innerHTML = `
+      <img src="${validImages[0]}" alt="${item.title || ""}" id="modal-main-img">
+      ${
+        validImages.length > 1
+          ? `<div class="project-gallery-dots">
+              ${validImages
+                .map(
+                  (src, i) =>
+                    `<button type="button" class="gallery-dot ${i === 0 ? "active" : ""}" data-src="${src}">${i + 1}</button>`,
+                )
+                .join("")}
+            </div>`
+          : ""
+      }
+    `;
+
+    attachImageFallback(document.getElementById("modal-main-img"));
+
+    mediaBox.querySelectorAll(".gallery-dot").forEach((dot) => {
+      dot.addEventListener("click", () => {
+        document.getElementById("modal-main-img").src = dot.dataset.src;
+        mediaBox
+          .querySelectorAll(".gallery-dot")
+          .forEach((d) => d.classList.remove("active"));
+        dot.classList.add("active");
+      });
+    });
+  } else {
+    mediaBox.style.display = "none";
+    mediaBox.innerHTML = "";
+  }
+
+  linksEl.style.display = item.link || item.github ? "grid" : "none";
+  linksEl.innerHTML = `
+    ${item.link ? `<a href="${item.link}" target="_blank" rel="noopener noreferrer" class="project-link">Открыть проект →</a>` : ""}
+    ${item.github ? `<a href="${item.github}" target="_blank" rel="noopener noreferrer" class="project-github-link">&lt;/&gt; GitHub</a>` : ""}
+  `;
+
+  modal.style.display = "flex";
+  document.body.style.overflow = "hidden";
+}
+
+const projectModal = document.getElementById("project-modal");
+const closeProjectModalBtn = document.getElementById("close-project-modal");
+
+function closeProjectModal() {
+  if (!projectModal) return;
+  projectModal.style.display = "none";
+  document.body.style.overflow = "";
+}
+
+if (closeProjectModalBtn && projectModal) {
+  closeProjectModalBtn.addEventListener("click", closeProjectModal);
+  projectModal.addEventListener("click", (e) => {
+    if (e.target === projectModal) closeProjectModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && projectModal.style.display === "flex") {
+      closeProjectModal();
+    }
   });
 }
 
@@ -760,6 +917,7 @@ let unsubscribeChat = null;
 let unsubscribeRooms = null;
 let currentRoomId = "general";
 let userRoomsMap = {};
+
 // Вспомогательная функция для управления видимостью элементов
 const setDisplay = (elOrSelector, show, type = "block") => {
   const el =
@@ -1579,10 +1737,124 @@ if (emojiBtn && emojiPanel) {
     }
   });
 }
-
+const attachMenuPanel = document.getElementById("attach-menu-panel");
+const docInput = document.getElementById("chat-doc-input");
 if (attachBtn && fileInput) {
-  attachBtn.addEventListener("click", () => fileInput.click());
+  // Открытие/закрытие всплывающего меню скрепки
+  attachBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (emojiPanel) emojiPanel.style.display = "none";
+    if (attachMenuPanel) {
+      attachMenuPanel.style.display =
+        attachMenuPanel.style.display === "none" ? "flex" : "none";
+    }
+  });
 
+  document.addEventListener("click", (e) => {
+    if (
+      attachMenuPanel &&
+      !attachMenuPanel.contains(e.target) &&
+      e.target !== attachBtn
+    ) {
+      attachMenuPanel.style.display = "none";
+    }
+  });
+
+  // 1. Пункт «Фото»
+  document.getElementById("attach-photo-btn")?.addEventListener("click", () => {
+    if (attachMenuPanel) attachMenuPanel.style.display = "none";
+    fileInput.click();
+  });
+
+  // 2. Пункт «Файл»
+  document.getElementById("attach-doc-btn")?.addEventListener("click", () => {
+    if (attachMenuPanel) attachMenuPanel.style.display = "none";
+    if (docInput) docInput.click();
+  });
+
+  docInput?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !currentChatUser) return;
+
+    if (file.size > 700 * 1024) {
+      alert("Файл слишком большой для чата (максимум 700 КБ).");
+      docInput.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      await addDoc(getMessagesCollectionRef(currentRoomId), {
+        text: `📄 Файл: ${file.name} (${Math.round(file.size / 1024)} КБ)`,
+        fileData: ev.target.result,
+        fileName: file.name,
+        author: currentChatUser.displayName || "Участник",
+        uid: currentChatUser.uid,
+        photoURL: currentChatUser.photoURL || "",
+        createdAt: serverTimestamp(),
+      });
+      docInput.value = "";
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // 3. Пункт «Геопозиция»
+  document
+    .getElementById("attach-location-btn")
+    ?.addEventListener("click", () => {
+      if (attachMenuPanel) attachMenuPanel.style.display = "none";
+      if (!navigator.geolocation) {
+        alert("Ваш браузер не поддерживает определение геолокации.");
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude.toFixed(6);
+          const lon = pos.coords.longitude.toFixed(6);
+          const mapUrl = `https://yandex.ru{lon},${lat}&z=16&l=map`;
+
+          await addDoc(getMessagesCollectionRef(currentRoomId), {
+            text: `📍 Моя геопозиция: ${lat}, ${lon}\nОткрыть на карте: ${mapUrl}`,
+            author: currentChatUser.displayName || "Участник",
+            uid: currentChatUser.uid,
+            photoURL: currentChatUser.photoURL || "",
+            createdAt: serverTimestamp(),
+          });
+        },
+        () => {
+          alert(
+            "Не удалось получить геолокацию. Разрешите доступ к местоположению в браузере.",
+          );
+        },
+      );
+    });
+
+  // 4. Пункт «Кошелёк»
+  document
+    .getElementById("attach-wallet-btn")
+    ?.addEventListener("click", async () => {
+      if (attachMenuPanel) attachMenuPanel.style.display = "none";
+      if (!currentChatUser) return;
+
+      const amount = prompt(
+        "Введите сумму или бонус (например: 500 ₽ или 50 звёзд):",
+      );
+      if (!amount || !amount.trim()) return;
+
+      const note =
+        prompt("Комментарий или ссылка на перевод (необязательно):") || "";
+
+      await addDoc(getMessagesCollectionRef(currentRoomId), {
+        text: `💳 Перевод / Кошелёк: ${amount.trim()}${note ? `\n💬 ${note.trim()}` : ""}`,
+        author: currentChatUser.displayName || "Участник",
+        uid: currentChatUser.uid,
+        photoURL: currentChatUser.photoURL || "",
+        createdAt: serverTimestamp(),
+      });
+    });
+
+  // Дальше остаётся ваш старый код сжатия и предпросмотра фото:
   fileInput.addEventListener("change", (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
