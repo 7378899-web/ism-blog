@@ -832,6 +832,9 @@ async function loadPortfolio(isAdmin = false) {
         const githubInput = document.getElementById("proj-github");
         if (githubInput) githubInput.value = item.github || "";
         document.getElementById("proj-desc").value = item.desc || "";
+        const projCategoryEl = document.getElementById("proj-category");
+        if (projCategoryEl) projCategoryEl.value = item.category || "Другое";
+
         renderFilesPreview();
         if (addProjBtn) addProjBtn.textContent = "Сохранить изменения";
         if (cancelProjBtn) cancelProjBtn.style.display = "inline-block";
