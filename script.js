@@ -333,18 +333,47 @@ const authError = document.getElementById("auth-error");
 const emailInput = document.getElementById("auth-email");
 const passInput = document.getElementById("auth-password");
 const nameInput = document.getElementById("reg-name");
+const togglePasswordBtn = document.getElementById("toggle-password-btn");
+
+if (passInput && togglePasswordBtn) {
+  togglePasswordBtn.addEventListener("click", () => {
+    const show = passInput.type === "password";
+    passInput.type = show ? "text" : "password";
+    togglePasswordBtn.setAttribute("aria-pressed", String(show));
+    togglePasswordBtn.setAttribute(
+      "aria-label",
+      show ? "Скрыть пароль" : "Показать пароль",
+    );
+  });
+}
+function resetPasswordVisibility() {
+  if (passInput) passInput.type = "password";
+  if (togglePasswordBtn) {
+    togglePasswordBtn.setAttribute("aria-pressed", "false");
+    togglePasswordBtn.setAttribute("aria-label", "Показать пароль");
+  }
+}
+function closeAuthModal() {
+  if (authModal) authModal.style.display = "none";
+  document.body.style.overflow = "";
+  resetPasswordVisibility();
+  if (passInput) passInput.value = "";
+}
 
 // Открытие и закрытие окна
-openModalBtn.addEventListener(
-  "click",
-  () => (authModal.style.display = "flex"),
-);
-closeModalBtn.addEventListener(
-  "click",
-  () => (authModal.style.display = "none"),
-);
+openModalBtn.addEventListener("click", () => {
+  resetPasswordVisibility();
+  authModal.style.display = "flex";
+  document.body.style.overflow = "hidden";
+});
+closeModalBtn.addEventListener("click", closeAuthModal);
 window.addEventListener("click", (e) => {
-  if (e.target === authModal) authModal.style.display = "none";
+  if (e.target === authModal) closeAuthModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && authModal?.style.display === "flex") {
+    closeAuthModal();
+  }
 });
 
 // 1. Словарь понятных ошибок Firebase Auth
