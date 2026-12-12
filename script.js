@@ -1806,17 +1806,14 @@ if (attachBtn && fileInput) {
     if (attachMenuPanel) attachMenuPanel.style.display = "none";
     if (docInput) docInput.click();
   });
-
   docInput?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file || !currentChatUser) return;
-
     if (file.size > 700 * 1024) {
       alert("Файл слишком большой для чата (максимум 700 КБ).");
       docInput.value = "";
       return;
     }
-
     const reader = new FileReader();
     reader.onload = async (ev) => {
       await addDoc(getMessagesCollectionRef(currentRoomId), {
@@ -1845,6 +1842,7 @@ if (attachBtn && fileInput) {
 
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
+          if (!currentChatUser) return;
           const lat = pos.coords.latitude.toFixed(6);
           const lon = pos.coords.longitude.toFixed(6);
           const mapUrl = `https://yandex.ru{lon},${lat}&z=16&l=map`;
@@ -1857,240 +1855,253 @@ if (attachBtn && fileInput) {
             createdAt: serverTimestamp(),
           });
         },
-        () => {
-          alert(
-            "Не удалось получить геолокацию. Разрешите доступ к местоположению в браузере.",
-          );
+        (err) => {
+          if (err.code === 1) {
+            alert(
+              "Доступ к геолокации запрещён в настройках браузера или сайта.",
+            );
+          } else if (err.code === 2) {
+            alert("Не удалось определить координаты.");
+          } else if (err.code === 3) {
+            alert("Время ожидания геолокации истекло.");
+          } else {
+            alert("Ошибка геолокации.");
+          }
         },
+        { enableHighAccuracy: true, timeout: 10000 },
       );
-    });
 
-  // 4. Пункт «Кошелёк»
-  document
-    .getElementById("attach-wallet-btn")
-    ?.addEventListener("click", async () => {
-      if (attachMenuPanel) attachMenuPanel.style.display = "none";
-      if (!currentChatUser) return;
+      // 4. Пункт «Кошелёк»
+      document
+        .getElementById("attach-wallet-btn")
+        ?.addEventListener("click", async () => {
+          if (attachMenuPanel) attachMenuPanel.style.display = "none";
+          if (!currentChatUser) return;
 
-      const amount = prompt(
-        "Введите сумму или бонус (например: 500 ₽ или 50 звёзд):",
-      );
-      if (!amount || !amount.trim()) return;
+          const amount = prompt(
+            "Введите сумму или бонус (например: 500 ₽ или 50 звёзд):",
+          );
+          if (!amount || !amount.trim()) return;
 
-      const note =
-        prompt("Комментарий или ссылка на перевод (необязательно):") || "";
+          const note =
+            prompt("Комментарий или ссылка на перевод (необязательно):") || "";
 
-      await addDoc(getMessagesCollectionRef(currentRoomId), {
-        text: `💳 Перевод / Кошелёк: ${amount.trim()}${note ? `\n💬 ${note.trim()}` : ""}`,
-        author: currentChatUser.displayName || "Участник",
-        uid: currentChatUser.uid,
-        photoURL: currentChatUser.photoURL || "",
-        createdAt: serverTimestamp(),
+          await addDoc(getMessagesCollectionRef(currentRoomId), {
+            text: `💳 Перевод / Кошелёк: ${amount.trim()}${note ? `\n💬 ${note.trim()}` : ""}`,
+            author: currentChatUser.displayName || "Участник",
+            uid: currentChatUser.uid,
+            photoURL: currentChatUser.photoURL || "",
+            createdAt: serverTimestamp(),
+          });
+        });
+
+      // Дальше остаётся ваш старый код сжатия и предпросмотра фото:
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const maxSide = 800;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSide || h > maxSide) {
+              if (w > h) {
+                h = Math.round((h * maxSide) / w);
+                w = maxSide;
+              } else {
+                w = Math.round((w * maxSide) / h);
+                h = maxSide;
+              }
+            }
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+
+            pendingChatImage = canvas.toDataURL("image/jpeg", 0.72);
+            if (previewImgEl) previewImgEl.src = pendingChatImage;
+            if (imgPreviewBox) imgPreviewBox.style.display = "inline-flex";
+            updateChatActionButtons();
+          };
+          img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
       });
     });
 
-  // Дальше остаётся ваш старый код сжатия и предпросмотра фото:
-  fileInput.addEventListener("change", (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  if (removeImgBtn) {
+    removeImgBtn.addEventListener("click", () => {
+      pendingChatImage = null;
+      if (fileInput) fileInput.value = "";
+      if (imgPreviewBox) imgPreviewBox.style.display = "none";
+      updateChatActionButtons();
+    });
+  }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const maxSide = 800;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxSide || h > maxSide) {
-          if (w > h) {
-            h = Math.round((h * maxSide) / w);
-            w = maxSide;
-          } else {
-            w = Math.round((w * maxSide) / h);
-            h = maxSide;
-          }
-        }
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+  function resetVoiceUI() {
+    clearInterval(recInterval);
+    recSeconds = 0;
+    if (voiceTimerEl) voiceTimerEl.textContent = "0:00";
+    if (voiceBar) voiceBar.style.display = "none";
+    if (chatInput) chatInput.style.display = "block";
+    if (emojiBtn) emojiBtn.style.display = "inline-flex";
+    if (attachBtn) attachBtn.style.display = "inline-flex";
+  }
 
-        pendingChatImage = canvas.toDataURL("image/jpeg", 0.72);
-        if (previewImgEl) previewImgEl.src = pendingChatImage;
-        if (imgPreviewBox) imgPreviewBox.style.display = "inline-flex";
+  if (voiceRecordBtn) {
+    voiceRecordBtn.addEventListener("click", async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        });
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+
+        mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+        mediaRecorder.start();
+
+        if (chatInput) chatInput.style.display = "none";
+        if (emojiBtn) emojiBtn.style.display = "none";
+        if (attachBtn) attachBtn.style.display = "none";
+        if (voiceBar) voiceBar.style.display = "flex";
+        updateChatActionButtons();
+
+        recSeconds = 0;
+        recInterval = setInterval(() => {
+          recSeconds++;
+          const mins = Math.floor(recSeconds / 60);
+          const secs = String(recSeconds % 60).padStart(2, "0");
+          if (voiceTimerEl) voiceTimerEl.textContent = `${mins}:${secs}`;
+        }, 1000);
+      } catch (err) {
+        alert(
+          "Нет доступа к микрофону. Разрешите доступ в настройках браузера.",
+        );
+      }
+    });
+  }
+
+  if (voiceCancelBtn) {
+    voiceCancelBtn.addEventListener("click", () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.onstop = null;
+        mediaRecorder.stream.getTracks().forEach((t) => t.stop());
+        mediaRecorder.stop();
+      }
+      resetVoiceUI();
+      updateChatActionButtons();
+    });
+  }
+
+  // Запись сообщения в Firestore
+  async function pushMessageToFirestore({
+    text = "",
+    image = null,
+    audio = null,
+  }) {
+    if (!currentChatUser) return;
+    if (!currentRoomId || currentRoomId === "communities") {
+      alert("Сначала выберите комнату из списка слева");
+      return;
+    }
+
+    const authorName =
+      currentChatUser.displayName || currentChatUser.email || "Участник";
+
+    await addDoc(getMessagesCollectionRef(currentRoomId), {
+      text,
+      image,
+      audio,
+      author: authorName,
+      photoURL: currentChatUser.photoURL || null,
+      uid: currentChatUser.uid,
+      createdAt: serverTimestamp(),
+    });
+  }
+
+  // Отправка сообщения (текст, фото или завершение записи голоса)
+  async function sendChatMessage() {
+    if (!currentChatUser) return;
+    if (!currentRoomId || currentRoomId === "communities") {
+      alert("Сначала выберите комнату из списка слева");
+      return;
+    }
+
+    // Если сейчас идёт запись голоса — останавливаем её и отправляем аудио
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.onstop = () => {
+        const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+          await pushMessageToFirestore({ audio: reader.result });
+        };
+        reader.readAsDataURL(audioBlob);
+        mediaRecorder.stream.getTracks().forEach((t) => t.stop());
+        resetVoiceUI();
         updateChatActionButtons();
       };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
+      mediaRecorder.stop();
+      return;
+    }
 
-if (removeImgBtn) {
-  removeImgBtn.addEventListener("click", () => {
+    const text = chatInput ? chatInput.value.trim() : "";
+    const image = pendingChatImage;
+
+    if (!text && !image) return;
+
+    // Сразу очищаем поле ввода и превью
+    if (chatInput) chatInput.value = "";
     pendingChatImage = null;
     if (fileInput) fileInput.value = "";
     if (imgPreviewBox) imgPreviewBox.style.display = "none";
+    if (emojiPanel) emojiPanel.style.display = "none";
     updateChatActionButtons();
-  });
-}
 
-function resetVoiceUI() {
-  clearInterval(recInterval);
-  recSeconds = 0;
-  if (voiceTimerEl) voiceTimerEl.textContent = "0:00";
-  if (voiceBar) voiceBar.style.display = "none";
-  if (chatInput) chatInput.style.display = "block";
-  if (emojiBtn) emojiBtn.style.display = "inline-flex";
-  if (attachBtn) attachBtn.style.display = "inline-flex";
-}
-
-if (voiceRecordBtn) {
-  voiceRecordBtn.addEventListener("click", async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorder = new MediaRecorder(stream);
-      audioChunks = [];
-
-      mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
-      mediaRecorder.start();
-
-      if (chatInput) chatInput.style.display = "none";
-      if (emojiBtn) emojiBtn.style.display = "none";
-      if (attachBtn) attachBtn.style.display = "none";
-      if (voiceBar) voiceBar.style.display = "flex";
-      updateChatActionButtons();
-
-      recSeconds = 0;
-      recInterval = setInterval(() => {
-        recSeconds++;
-        const mins = Math.floor(recSeconds / 60);
-        const secs = String(recSeconds % 60).padStart(2, "0");
-        if (voiceTimerEl) voiceTimerEl.textContent = `${mins}:${secs}`;
-      }, 1000);
-    } catch (err) {
-      alert("Нет доступа к микрофону. Разрешите доступ в настройках браузера.");
-    }
-  });
-}
-
-if (voiceCancelBtn) {
-  voiceCancelBtn.addEventListener("click", () => {
-    if (mediaRecorder && mediaRecorder.state === "recording") {
-      mediaRecorder.onstop = null;
-      mediaRecorder.stream.getTracks().forEach((t) => t.stop());
-      mediaRecorder.stop();
-    }
-    resetVoiceUI();
-    updateChatActionButtons();
-  });
-}
-
-// Запись сообщения в Firestore
-async function pushMessageToFirestore({
-  text = "",
-  image = null,
-  audio = null,
-}) {
-  if (!currentChatUser) return;
-  if (!currentRoomId || currentRoomId === "communities") {
-    alert("Сначала выберите комнату из списка слева");
-    return;
+    await pushMessageToFirestore({ text, image });
   }
 
-  const authorName =
-    currentChatUser.displayName || currentChatUser.email || "Участник";
-
-  await addDoc(getMessagesCollectionRef(currentRoomId), {
-    text,
-    image,
-    audio,
-    author: authorName,
-    photoURL: currentChatUser.photoURL || null,
-    uid: currentChatUser.uid,
-    createdAt: serverTimestamp(),
-  });
-}
-
-// Отправка сообщения (текст, фото или завершение записи голоса)
-async function sendChatMessage() {
-  if (!currentChatUser) return;
-  if (!currentRoomId || currentRoomId === "communities") {
-    alert("Сначала выберите комнату из списка слева");
-    return;
-  }
-
-  // Если сейчас идёт запись голоса — останавливаем её и отправляем аудио
-  if (mediaRecorder && mediaRecorder.state === "recording") {
-    mediaRecorder.onstop = () => {
-      const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        await pushMessageToFirestore({ audio: reader.result });
-      };
-      reader.readAsDataURL(audioBlob);
-      mediaRecorder.stream.getTracks().forEach((t) => t.stop());
-      resetVoiceUI();
-      updateChatActionButtons();
-    };
-    mediaRecorder.stop();
-    return;
-  }
-
-  const text = chatInput ? chatInput.value.trim() : "";
-  const image = pendingChatImage;
-
-  if (!text && !image) return;
-
-  // Сразу очищаем поле ввода и превью
-  if (chatInput) chatInput.value = "";
-  pendingChatImage = null;
-  if (fileInput) fileInput.value = "";
-  if (imgPreviewBox) imgPreviewBox.style.display = "none";
-  if (emojiPanel) emojiPanel.style.display = "none";
-  updateChatActionButtons();
-
-  await pushMessageToFirestore({ text, image });
-}
-
-if (sendChatBtn) sendChatBtn.addEventListener("click", sendChatMessage);
-if (chatInput) {
-  chatInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      sendChatMessage();
-    }
-  });
-}
-
-// Переключение между вкладками Вход и Регистрация
-const authTabs = document.querySelectorAll(".auth-tab");
-const regNameInput = document.getElementById("reg-name");
-const emailLoginBtn = document.getElementById("email-login-btn");
-const emailRegBtn = document.getElementById("email-reg-btn");
-authTabs.forEach((tab) => {
-  tab.addEventListener("click", () => {
-    authTabs.forEach((t) => t.classList.remove("active"));
-    tab.classList.add("active");
-    if (authError) authError.textContent = "";
-
-    if (tab.dataset.mode === "register") {
-      regNameInput.classList.remove("hidden");
-      emailLoginBtn.classList.add("hidden");
-      emailRegBtn.classList.remove("hidden");
-    } else {
-      regNameInput.classList.add("hidden");
-      emailLoginBtn.classList.remove("hidden");
-      emailRegBtn.classList.add("hidden");
-    }
-  });
-
-  const backBtn = document.getElementById("back-to-general-btn");
-  const hiddenGeneralBtn = document.getElementById("mode-general-btn");
-
-  if (backBtn && hiddenGeneralBtn) {
-    backBtn.addEventListener("click", () => {
-      hiddenGeneralBtn.click();
+  if (sendChatBtn) sendChatBtn.addEventListener("click", sendChatMessage);
+  if (chatInput) {
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        sendChatMessage();
+      }
     });
   }
-});
+
+  // Переключение между вкладками Вход и Регистрация
+  const authTabs = document.querySelectorAll(".auth-tab");
+  const regNameInput = document.getElementById("reg-name");
+  const emailLoginBtn = document.getElementById("email-login-btn");
+  const emailRegBtn = document.getElementById("email-reg-btn");
+  authTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      authTabs.forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      if (authError) authError.textContent = "";
+
+      if (tab.dataset.mode === "register") {
+        regNameInput.classList.remove("hidden");
+        emailLoginBtn.classList.add("hidden");
+        emailRegBtn.classList.remove("hidden");
+      } else {
+        regNameInput.classList.add("hidden");
+        emailLoginBtn.classList.remove("hidden");
+        emailRegBtn.classList.add("hidden");
+      }
+    });
+
+    const backBtn = document.getElementById("back-to-general-btn");
+    const hiddenGeneralBtn = document.getElementById("mode-general-btn");
+
+    if (backBtn && hiddenGeneralBtn) {
+      backBtn.addEventListener("click", () => {
+        hiddenGeneralBtn.click();
+      });
+    }
+  });
+}

@@ -991,6 +991,8 @@ body.light-theme .theme-icon-btn:hover {
 .chat-messages {
   height: clamp(240px, 52vh, 420px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1016,17 +1018,20 @@ body.light-theme .theme-icon-btn:hover {
   gap: 8px;
 }
 .chat-input-pill {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
+  gap: 8px;
   background: var(--bg-main);
   border: 1px solid var(--border-color);
-  border-radius: 22px;
-  padding: 4px 10px;
+  border-radius: 999px;
+  padding: 4px 6px 4px 14px;
   min-height: 42px;
   box-sizing: border-box;
   transition: border-color 0.2s;
 }
+
 .chat-input-pill:focus-within {
   border-color: var(--accent-cyan);
 }
@@ -1095,6 +1100,41 @@ body.light-theme .theme-icon-btn:hover {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
   z-index: 50;
 }
+.attach-menu-panel {
+  position: absolute;
+  bottom: 52px;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  box-sizing: border-box;
+  z-index: 50;
+}
+
+.attach-menu-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.attach-menu-item:hover {
+  border-color: var(--accent-cyan);
+  background: var(--accent-cyan-bg);
+}
+
 .emoji-item {
   background: transparent !important;
   border: none !important;
