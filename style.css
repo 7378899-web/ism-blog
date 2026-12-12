@@ -1586,6 +1586,13 @@ body.light-theme .theme-icon-btn:hover {
   color: var(--accent-cyan);
   background: var(--accent-cyan-bg);
 }
+.project-card-body > .post-tag-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  width: auto;
+  max-width: max-content;
+  margin-bottom: 6px;
+}
 
 /* --- АДАПТИВНОСТЬ (ВСЕГДА В САМОМ НИЗУ ФАЙЛА) --- */
 @media (max-width: 768px) {

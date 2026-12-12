@@ -623,6 +623,8 @@ function resetPortfolioForm() {
   const githubInput = document.getElementById("proj-github");
   if (githubInput) githubInput.value = "";
   document.getElementById("proj-desc").value = "";
+  const projCategoryEl = document.getElementById("proj-category");
+  if (projCategoryEl) projCategoryEl.value = "Сайты";
   if (addProjBtn) addProjBtn.textContent = "Добавить проект";
   if (cancelProjBtn) cancelProjBtn.style.display = "none";
 }
@@ -784,7 +786,8 @@ async function loadPortfolio(isAdmin = false) {
 
     card.innerHTML = `
       ${mediaHtml}
-      <div class="project-card-body">
+           <div class="project-card-body">
+        <span class="post-tag-badge">${itemCategory}</span>
         <h3>${item.title}</h3>
         <p>${item.desc}</p>
                 ${
