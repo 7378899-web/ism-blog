@@ -37,6 +37,7 @@ const sunIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" str
 function applyTheme(theme) {
   const isLight = theme === "light";
   document.body.classList.toggle("light-theme", isLight);
+  document.documentElement.classList.toggle("light-theme", isLight);
   if (themeToggleBtn) {
     themeToggleBtn.innerHTML = isLight ? moonIcon : sunIcon;
   }

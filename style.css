@@ -1,5 +1,6 @@
 :root {
   /* Тёмная тема (по умолчанию) */
+  color-scheme: dark;
   --bg-main: #0f172a;
   --bg-card: #182234;
   --bg-subtle: #212d40;
@@ -35,7 +36,9 @@
 }
 
 /* Светлая тема */
+html.light-theme,
 body.light-theme {
+  color-scheme: light;
   --bg-main: #f1f5f9;
   --bg-card: #ffffff;
   --bg-subtle: #e2e8f0;
@@ -998,6 +1001,28 @@ body.light-theme .theme-icon-btn:hover {
   gap: 10px;
   padding-right: 6px;
 }
+.chat-messages {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) transparent;
+}
+
+.chat-messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chat-messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-messages::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 999px;
+}
+
+.chat-messages::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-cyan-border);
+}
+
 .chat-messages:has(.empty-rooms-hint),
 .chat-messages:empty {
   justify-content: center;
