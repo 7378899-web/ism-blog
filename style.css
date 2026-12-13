@@ -1035,6 +1035,15 @@ body.light-theme .theme-icon-btn:hover {
   color: var(--text-muted);
   text-align: center;
 }
+.chat-link {
+  color: var(--accent-cyan);
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.chat-link:hover {
+  opacity: 0.85;
+}
 
 /* --- НОВАЯ ПАНЕЛЬ ВВОДА В ЧАТЕ (КАК В МЕССЕНДЖЕРАХ) --- */
 .chat-form {
@@ -1658,20 +1667,50 @@ body.light-theme .theme-icon-btn:hover {
   max-width: max-content;
   margin-bottom: 6px;
 }
+.chat-main-header button {
+  min-width: 155px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 1024px) {
+  .chat-main-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  #chat-header-title {
+    order: 3;
+    flex-basis: 100%;
+    margin-top: 2px;
+  }
+}
 
 /* --- АДАПТИВНОСТЬ (ВСЕГДА В САМОМ НИЗУ ФАЙЛА) --- */
 @media (max-width: 768px) {
-  body {
-    padding: 14px;
-    overflow-x: hidden;
+  .chat-messages:has(.empty-chat-hint) {
+    height: auto;
+    min-height: 120px;
   }
-  .header-bar {
-    gap: 10px 6px;
+  .chat-main-header {
+    flex-wrap: wrap;
+    gap: 8px;
   }
-  .header-bar h1 {
-    order: 1;
-    font-size: 19px;
+
+  #chat-header-title {
+    order: 3;
+    flex-basis: 100%;
+    margin-top: 2px;
   }
+
+  .chat-main-header button {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
   .main-nav {
     display: contents;
   }

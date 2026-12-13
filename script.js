@@ -1086,7 +1086,7 @@ function switchChatRoom(roomId) {
 
     if (messagesContainer) {
       messagesContainer.innerHTML =
-        '<div class="empty-chat-hint">Выберите комнату из списка слева</div>';
+        '<div class="empty-chat-hint">Выберите комнату из списка</div>';
     }
 
     // 3. РЕЖИМ: ОТКРЫТА КОНКРЕТНАЯ ЗАКРЫТАЯ КОМНАТА
@@ -1107,6 +1107,11 @@ function switchChatRoom(roomId) {
     if (deleteRoomBtn) {
       deleteRoomBtn.style.display = isOwner ? "inline-flex" : "none";
     }
+    if (messagesContainer) {
+      messagesContainer.innerHTML =
+        '<div class="empty-chat-hint">Загрузка сообщений...</div>';
+    }
+
     if (leaveRoomBtn) {
       leaveRoomBtn.style.display = !isOwner && room ? "inline-flex" : "none";
     }
@@ -1286,6 +1291,22 @@ function formatChatDateLabel(dateObj) {
     ...(dateObj.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
   });
 }
+function formatChatText(raw = "") {
+  const escaped = String(raw)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+  const withLinks = escaped.replace(/https?:\/\/[^\s<>"']+/g, (url) => {
+    const cleanUrl = url.replace(/[.,!?;:)]+$/, "");
+    const tail = url.slice(cleanUrl.length);
+    return `<a class="chat-link" href="${cleanUrl}" target="_blank" rel="noopener noreferrer">${cleanUrl}</a>${tail}`;
+  });
+
+  return withLinks.replace(/\n/g, "<br>");
+}
 
 function startMessagesListener(roomId) {
   const chatMessages = document.getElementById("chat-messages");
@@ -1301,7 +1322,7 @@ function startMessagesListener(roomId) {
 
     if (snapshot.empty) {
       chatMessages.innerHTML =
-        '<div class="empty-rooms-hint">Сообщений пока нет. Напишите первым!</div>';
+        '<div class="empty-chat-hint">Сообщений пока нет. Напишите первым!</div>';
       return;
     }
 
@@ -1368,7 +1389,7 @@ function startMessagesListener(roomId) {
       const textEl = rowDiv.querySelector(".chat-msg-text");
       if (textEl) {
         if (msg.text) {
-          textEl.textContent = msg.text;
+          textEl.innerHTML = formatChatText(msg.text);
         } else {
           textEl.remove();
         }
@@ -1376,7 +1397,11 @@ function startMessagesListener(roomId) {
 
       // Выбор сообщения по клику (удобно на телефоне, чтобы показать крестик)
       rowDiv.addEventListener("click", (e) => {
-        if (e.target.closest(".chat-del-btn") || e.target.closest("audio"))
+        if (
+          e.target.closest(".chat-del-btn") ||
+          e.target.closest("audio") ||
+          e.target.closest("a")
+        )
           return;
         const wasSelected = rowDiv.classList.contains("selected");
         document
@@ -2005,7 +2030,7 @@ if (attachBtn && fileInput) {
   }) {
     if (!currentChatUser) return;
     if (!currentRoomId || currentRoomId === "communities") {
-      alert("Сначала выберите комнату из списка слева");
+      alert("Сначала выберите комнату из списка");
       return;
     }
 
@@ -2027,7 +2052,7 @@ if (attachBtn && fileInput) {
   async function sendChatMessage() {
     if (!currentChatUser) return;
     if (!currentRoomId || currentRoomId === "communities") {
-      alert("Сначала выберите комнату из списка слева");
+      alert("Сначала выберите комнату из списка");
       return;
     }
 
