@@ -163,7 +163,7 @@ function renderPosts() {
     newDate.textContent = post.date || "Без даты";
 
     const newText = document.createElement("p");
-    newText.textContent = post.text;
+    newText.innerHTML = formatTextWithLinks(post.text);
 
     const actionsDiv = document.createElement("div");
     actionsDiv.className = "card-actions";
@@ -790,7 +790,7 @@ async function loadPortfolio(isAdmin = false) {
            <div class="project-card-body">
         <span class="post-tag-badge">${itemCategory}</span>
         <h3>${item.title}</h3>
-        <p>${item.desc}</p>
+       <p>${formatTextWithLinks(item.desc)}</p>
                 ${
                   item.link || item.github
                     ? `<div class="project-actions">
@@ -1075,7 +1075,7 @@ function switchChatRoom(roomId) {
 
     // 2. РЕЖИМ: ВКЛАДКА "СООБЩЕСТВА" (комната ещё не выбрана)
   } else if (roomId === "communities") {
-    if (titleEl) titleEl.textContent = "🔒 Сообщества";
+    if (titleEl) titleEl.textContent = "🔒 👥 ";
     if (ownerPanel) ownerPanel.style.display = "none";
     if (backToGeneralBtn) backToGeneralBtn.style.display = "inline-block";
     if (communitiesSection) communitiesSection.style.display = "flex";
@@ -1094,22 +1094,19 @@ function switchChatRoom(roomId) {
     const room = userRoomsMap[roomId];
     const roomName = room ? room.name : "Комната";
 
-    if (chatForm && currentChatUser) chatForm.style.display = "flex";
-    if (titleEl) titleEl.textContent = `🔒 Сообщества — ${roomName}`;
+    if (titleEl) titleEl.textContent = `🔒 👥 ${roomName}`;
     if (backToGeneralBtn) backToGeneralBtn.style.display = "inline-block";
     if (communitiesSection) communitiesSection.style.display = "flex";
 
     modeGeneralBtn?.classList.remove("active");
     modeCommunitiesBtn?.classList.add("active");
+
     const isOwner = Boolean(
       room && currentChatUser && room.ownerId === currentChatUser.uid,
     );
+
     if (deleteRoomBtn) {
       deleteRoomBtn.style.display = isOwner ? "inline-flex" : "none";
-    }
-    if (messagesContainer) {
-      messagesContainer.innerHTML =
-        '<div class="empty-chat-hint">Загрузка сообщений...</div>';
     }
 
     if (leaveRoomBtn) {
@@ -1117,26 +1114,107 @@ function switchChatRoom(roomId) {
     }
 
     if (ownerPanel) {
-      const isOwner =
-        room && currentChatUser && room.ownerId === currentChatUser.uid;
       ownerPanel.style.display = isOwner ? "flex" : "none";
 
       if (isOwner) {
         const codeEl = document.getElementById("current-room-code");
         if (codeEl) codeEl.textContent = room.inviteCode || "—";
         renderJoinRequests(roomId, room.requests || []);
+        if (isOwner) {
+          const codeEl = document.getElementById("current-room-code");
+          if (codeEl) codeEl.textContent = room.inviteCode || "—";
+          renderJoinRequests(roomId, room.requests || []);
+          const copyLinkBtn = document.getElementById("copy-room-link-btn");
+          if (copyLinkBtn) {
+            copyLinkBtn.onclick = () => {
+              const url = new URL(
+                window.location.origin + window.location.pathname,
+              );
+              url.searchParams.set("room", roomId);
+              if (room.password) {
+                url.searchParams.set("pass", room.password);
+              }
+              navigator.clipboard
+                .writeText(url.toString())
+                .then(() => {
+                  const oldText = copyLinkBtn.textContent;
+                  copyLinkBtn.textContent = "✅";
+                  setTimeout(() => {
+                    copyLinkBtn.textContent = oldText;
+                  }, 2000);
+                })
+                .catch(() => {
+                  prompt("Скопируйте ссылку вручную:", url.toString());
+                });
+            };
+          }
+        }
       }
     }
-
     document.querySelectorAll(".room-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.roomId === roomId);
     });
+
+    // ПРОВЕРКА ДОСТУПА ПО ПАРОЛЮ (владельцу пароль вводить не нужно)
+    const isUnlocked =
+      isOwner || sessionStorage.getItem(`unlocked_${roomId}`) === "true";
+
+    if (room && room.password && !isUnlocked) {
+      if (chatForm) chatForm.style.display = "none";
+      if (typeof unsubscribeChat === "function") unsubscribeChat();
+
+      if (messagesContainer) {
+        messagesContainer.innerHTML = `
+          <div class="empty-chat-hint">
+            Эта комната защищена паролем.<br>
+            <a href="#" id="enterPasswordLink" class="password-link">🔑 Ввести пароль для входа</a>
+          </div>
+        `;
+
+        const passLink = document.getElementById("enterPasswordLink");
+        if (passLink) {
+          passLink.addEventListener("click", (e) => {
+            e.preventDefault();
+            promptRoomPassword(roomId, room.password);
+          });
+        }
+      }
+      return; // Останавливаем функцию, чтобы не загружать сообщения до ввода пароля
+    }
+
+    // Если пароль не нужен или уже введён — открываем чат и грузим сообщения
+    if (chatForm && currentChatUser) chatForm.style.display = "flex";
+    if (messagesContainer) {
+      messagesContainer.innerHTML =
+        '<div class="empty-chat-hint">Загрузка сообщений...</div>';
+    }
   }
 
   if (roomId === "communities") {
-    if (typeof unsubscribeChat === "function") unsubscribeChat();
+    unsubscribeChat();
   } else {
     startMessagesListener(roomId);
+  }
+}
+
+async function promptRoomPassword(roomId, correctPassword) {
+  const userInput = prompt("Введите пароль для доступа в закрытую комнату:");
+  if (userInput === null) return;
+
+  if (userInput === correctPassword) {
+    sessionStorage.setItem(`unlocked_${roomId}`, "true");
+    if (currentChatUser) {
+      try {
+        await updateDoc(doc(db, "rooms", roomId), {
+          members: arrayUnion(currentChatUser.uid),
+        });
+      } catch (e) {
+        console.error("Не удалось добавить в участники:", e);
+      }
+    }
+    switchChatRoom(roomId);
+  } else {
+    alert("❌ Неверный пароль. Попробуйте ещё раз.");
   }
 }
 
@@ -1250,7 +1328,9 @@ function startRoomsListener() {
       btn.className = "room-item";
       if (currentRoomId === roomId) btn.classList.add("active");
       btn.dataset.roomId = roomId;
-      btn.textContent = `🔒 ${roomData.name || "Без названия"}`;
+      const roomTitle = roomData.name || "Без названия";
+      btn.innerHTML = `<span class="room-lock">🔒</span><span class="room-name-text"></span>`;
+      btn.querySelector(".room-name-text").textContent = roomTitle;
 
       btn.addEventListener("click", () => {
         switchChatRoom(roomId);
@@ -1270,7 +1350,9 @@ function startRoomsListener() {
       }
     }
   });
+  checkInviteLink();
 }
+
 // Слушатель сообщений выбранной комнаты
 function formatChatDateLabel(dateObj) {
   const now = new Date();
@@ -1366,9 +1448,11 @@ function startMessagesListener(roomId) {
         : `<div class="chat-msg-avatar fallback">${firstLetter}</div>`;
 
       const rowDiv = document.createElement("div");
-      rowDiv.className = `chat-msg-row ${isOwn ? "own" : "incoming"}`;
+      rowDiv.className = `chat-msg-row ${isOwn ? "own" : "incoming"} ${canDelete ? "can-select" : ""}`;
+      rowDiv.dataset.id = docSnap.id;
 
       rowDiv.innerHTML = `
+        ${canDelete ? `<div class="msg-select-circle" title="Выбрать"></div>` : ""}
         ${!isOwn ? avatarHtml : ""}
         <div class="chat-msg ${isOwn ? "own" : ""}">
           ${!isOwn ? `<div class="chat-msg-author">${authorName}</div>` : ""}
@@ -1379,11 +1463,6 @@ function startMessagesListener(roomId) {
             <span class="chat-msg-time">${timeStr}</span>
           </div>
         </div>
-        ${
-          canDelete
-            ? `<button type="button" class="chat-del-btn" data-id="${docSnap.id}" title="Удалить">✕</button>`
-            : ""
-        }
       `;
 
       const textEl = rowDiv.querySelector(".chat-msg-text");
@@ -1395,41 +1474,95 @@ function startMessagesListener(roomId) {
         }
       }
 
-      // Выбор сообщения по клику (удобно на телефоне, чтобы показать крестик)
-      rowDiv.addEventListener("click", (e) => {
-        if (
-          e.target.closest(".chat-del-btn") ||
-          e.target.closest("audio") ||
-          e.target.closest("a")
-        )
-          return;
-        const wasSelected = rowDiv.classList.contains("selected");
-        document
-          .querySelectorAll(".chat-msg-row.selected")
-          .forEach((el) => el.classList.remove("selected"));
-        if (!wasSelected) rowDiv.classList.add("selected");
-      });
+      if (canDelete) {
+        // Обязательно создаём кружок выбора, если его ещё нет в строке
+        let circle = rowDiv.querySelector(".msg-select-circle");
+        if (!circle) {
+          circle = document.createElement("span");
+          circle.className = "msg-select-circle";
+          rowDiv.prepend(circle);
+        }
 
-      const delBtn = rowDiv.querySelector(".chat-del-btn");
-      if (delBtn) {
-        delBtn.addEventListener("click", async (e) => {
+        // Правая кнопка мыши (ПК) -> открывает пустые кружки ○
+        rowDiv.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
           e.stopPropagation();
-          await deleteDoc(doc(getMessagesCollectionRef(roomId), docSnap.id));
+          const chatBox = document.getElementById("chat-messages");
+          if (!chatBox) return;
+
+          if (!chatBox.classList.contains("multi-selection-mode")) {
+            enableMultiSelectionMode();
+          } else {
+            toggleMessageSelection(rowDiv);
+          }
+        });
+
+        // Долгое нажатие на телефоне (500 мс) -> открывает пустые кружки ○
+        let pressTimer = null;
+        rowDiv.addEventListener(
+          "touchstart",
+          () => {
+            pressTimer = setTimeout(() => {
+              const chatBox = document.getElementById("chat-messages");
+              if (
+                chatBox &&
+                !chatBox.classList.contains("multi-selection-mode")
+              ) {
+                enableMultiSelectionMode();
+              }
+            }, 500);
+          },
+          { passive: true },
+        );
+
+        rowDiv.addEventListener("touchend", () => clearTimeout(pressTimer));
+        rowDiv.addEventListener("touchmove", () => clearTimeout(pressTimer));
+
+        // Классический левый клик:
+        // - Когда кружки скрыты -> не мешает выделять и копировать текст
+        // - Когда кружки открыты -> отмечает/снимает сообщение или диапазон через Shift
+        rowDiv.addEventListener("click", (e) => {
+          const chatBox = document.getElementById("chat-messages");
+          if (!chatBox || !chatBox.classList.contains("multi-selection-mode"))
+            return;
+          if (e.target.closest("audio") || e.target.closest("a")) return;
+
+          if (e.shiftKey && window.lastSelectedMsgRow) {
+            const allRows = Array.from(
+              document.querySelectorAll(
+                "#chat-messages .chat-msg-row:has(.msg-select-circle)",
+              ),
+            );
+            const start = allRows.indexOf(window.lastSelectedMsgRow);
+            const end = allRows.indexOf(rowDiv);
+            if (start !== -1 && end !== -1) {
+              const [from, to] = start < end ? [start, end] : [end, start];
+              for (let i = from; i <= to; i++) {
+                allRows[i].classList.add("multi-selected");
+              }
+              updateSelectionUI();
+              return;
+            }
+          }
+
+          toggleMessageSelection(rowDiv);
+          window.lastSelectedMsgRow = rowDiv.classList.contains(
+            "multi-selected",
+          )
+            ? rowDiv
+            : null;
         });
       }
 
       chatMessages.appendChild(rowDiv);
     });
-
     chatMessages.scrollTop = chatMessages.scrollHeight;
   });
 }
-
 // Отрисовка заявок на вступление для создателя комнаты
 function renderJoinRequests(roomId, requests) {
   const listEl = document.getElementById("room-requests-list");
   if (!listEl) return;
-
   if (!requests.length) {
     listEl.innerHTML =
       "<small style='opacity:0.6'>Новых заявок на вступление нет</small>";
@@ -2131,3 +2264,199 @@ if (attachBtn && fileInput) {
     }
   });
 }
+async function checkInviteLink() {
+  const params = new URLSearchParams(window.location.search);
+  const invitedRoomId = params.get("room");
+  const invitedPass = params.get("pass");
+
+  if (!invitedRoomId) return;
+
+  // Убираем параметры из адресной строки сразу, чтобы пароль не светился
+  window.history.replaceState({}, document.title, window.location.pathname);
+
+  if (!currentChatUser) {
+    alert(
+      "🔒 Чтобы войти в закрытую комнату по приглашению, сначала войдите в аккаунт.",
+    );
+    return;
+  }
+
+  try {
+    const roomRef = doc(db, "rooms", invitedRoomId);
+    const roomSnap = await getDoc(roomRef);
+
+    if (!roomSnap.exists()) {
+      alert("❌ Комната по этой ссылке не найдена или была удалена.");
+      return;
+    }
+
+    const roomData = roomSnap.data();
+    const isAlreadyMember =
+      Array.isArray(roomData.members) &&
+      roomData.members.includes(currentChatUser.uid);
+
+    // Если пользователь ещё не в списке участников — проверяем пароль из ссылки (или спрашиваем вручную)
+    if (!isAlreadyMember) {
+      if (roomData.password && invitedPass !== roomData.password) {
+        const manualPass = prompt(
+          `Комната «${roomData.name || "Закрытая комната"}» защищена паролем. Введите пароль:`,
+        );
+        if (manualPass !== roomData.password) {
+          alert("❌ Неверный пароль. Доступ запрещён.");
+          return;
+        }
+      }
+
+      // Записываем пользователя в массив members в Firestore
+      await updateDoc(roomRef, {
+        members: arrayUnion(currentChatUser.uid),
+      });
+    }
+
+    // Запоминаем разблокировку на текущую сессию и открываем комнату
+    sessionStorage.setItem(`unlocked_${invitedRoomId}`, "true");
+    userRoomsMap[invitedRoomId] = {
+      ...roomData,
+      members: [...(roomData.members || []), currentChatUser.uid],
+    };
+    switchChatRoom(invitedRoomId);
+  } catch (error) {
+    console.error("Ошибка при переходе по ссылке-приглашению:", error);
+    alert("Не удалось войти в комнату по ссылке.");
+  }
+}
+function formatTextWithLinks(text) {
+  if (!text) return "";
+  // Регулярное выражение для поиска http/https ссылок
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  return text.replace(urlRegex, (url) => {
+    // Если ссылка ведёт в закрытую комнату нашего сайта
+    if (url.includes("?room=")) {
+      return `<br><a href="${url}" class="room-invite-badge">💬 Обсудить в закрытой комнате</a>`;
+    }
+    // Для любых других обычных ссылок
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+  });
+}
+function enableMultiSelectionMode() {
+  const chatMessages = document.getElementById("chat-messages");
+  const selectionBar = document.getElementById("chat-selection-bar");
+  if (!chatMessages || !selectionBar) return;
+
+  chatMessages.classList.add("multi-selection-mode");
+  selectionBar.style.display = "flex";
+  updateSelectionUI();
+}
+
+function toggleMessageSelection(rowDiv) {
+  rowDiv.classList.toggle("multi-selected");
+  updateSelectionUI();
+}
+
+function updateSelectionUI() {
+  const allRows = document.querySelectorAll(
+    "#chat-messages .chat-msg-row:has(.msg-select-circle)",
+  );
+
+  const selectedRows = document.querySelectorAll(
+    ".chat-msg-row.multi-selected",
+  );
+  const selectAllBtn = document.getElementById("select-all-msgs-btn");
+
+  if (selectAllBtn) {
+    const isAllSelected =
+      allRows.length > 0 && selectedRows.length === allRows.length;
+    selectAllBtn.textContent = isAllSelected ? "●" : "○";
+    selectAllBtn.style.color = isAllSelected
+      ? "rgba(207, 224, 245, 0.9)"
+      : "rgba(207, 224, 245, 0.55)";
+    selectAllBtn.style.borderColor = isAllSelected
+      ? "rgba(207, 224, 245, 0.55)"
+      : "rgba(255, 255, 255, 0.14)";
+    selectAllBtn.title = isAllSelected
+      ? "Снять выделение со всех"
+      : "Выделить все";
+  }
+}
+
+function exitSelectionMode() {
+  const chatMessages = document.getElementById("chat-messages");
+  const selectionBar = document.getElementById("chat-selection-bar");
+  if (chatMessages) chatMessages.classList.remove("multi-selection-mode");
+
+  document.querySelectorAll(".chat-msg-row.multi-selected").forEach((el) => {
+    el.classList.remove("multi-selected");
+  });
+  if (selectionBar) selectionBar.style.display = "none";
+}
+
+document
+  .getElementById("select-all-msgs-btn")
+  ?.addEventListener("click", () => {
+    const allRows = document.querySelectorAll(
+      "#chat-messages .chat-msg-row:has(.msg-select-circle)",
+    );
+    const selectedRows = document.querySelectorAll(
+      "#chat-messages .chat-msg-row.multi-selected",
+    );
+
+    if (allRows.length > 0 && selectedRows.length === allRows.length) {
+      exitSelectionMode();
+    } else {
+      allRows.forEach((row) => row.classList.add("multi-selected"));
+      updateSelectionUI();
+    }
+  });
+
+document.addEventListener("keydown", (e) => {
+  const chatMessages = document.getElementById("chat-messages");
+  if (
+    e.key === "Escape" &&
+    chatMessages?.classList.contains("multi-selection-mode")
+  ) {
+    exitSelectionMode();
+  }
+});
+
+document
+  .getElementById("chat-messages")
+  ?.addEventListener("contextmenu", (e) => {
+    if (e.target.closest(".chat-msg-row")) return;
+    const chatMessages = document.getElementById("chat-messages");
+    if (chatMessages?.classList.contains("multi-selection-mode")) {
+      e.preventDefault();
+      exitSelectionMode();
+    }
+  });
+
+document
+  .getElementById("delete-selected-msgs-btn")
+  ?.addEventListener("click", async () => {
+    const selectedRows = Array.from(
+      document.querySelectorAll(".chat-msg-row.multi-selected"),
+    );
+    if (selectedRows.length === 0) return;
+
+    const confirmText =
+      selectedRows.length === 1
+        ? "Удалить это сообщение?"
+        : `Удалить выбранные сообщения (${selectedRows.length} шт.)?`;
+
+    if (!confirm(confirmText)) return;
+
+    const btn = document.getElementById("delete-selected-msgs-btn");
+    if (btn) btn.disabled = true;
+
+    try {
+      const colRef = getMessagesCollectionRef(currentRoomId);
+      await Promise.all(
+        selectedRows.map((row) => deleteDoc(doc(colRef, row.dataset.id))),
+      );
+      exitSelectionMode();
+    } catch (err) {
+      console.error("Ошибка при удалении сообщений:", err);
+      alert("Не удалось удалить сообщения.");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
