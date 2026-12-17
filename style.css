@@ -2590,3 +2590,59 @@ body.light-theme .theme-icon-btn:hover {
   border-color: rgba(229, 57, 53, 0.75) !important;
   color: #ffffff !important;
 }
+@media (max-width: 768px) {
+  body {
+    padding: 10px !important;
+  }
+
+  header,
+  .site-header {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+
+  .main-nav,
+  .tabs-nav {
+    margin-bottom: 8px !important;
+  }
+
+  /* Вся рабочая область чата строго в пределах видимой высоты экрана (100dvh) */
+  #tab-chat .chat-layout {
+    height: calc(100dvh - 115px) !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 115px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+
+  /* Ограничиваем высоту левого блока со списком комнат, чтобы он не выталкивал поле ввода */
+  #tab-chat .chat-sidebar {
+    flex: 0 0 auto !important;
+    max-height: 225px !important;
+    padding: 10px !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #tab-chat #room-list {
+    max-height: 115px !important;
+    overflow-y: auto !important;
+  }
+
+  /* Правый блок переписки занимает всё оставшееся место до нижнего края экрана */
+  #tab-chat .chat-main {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #chat-messages {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+  }
+}
